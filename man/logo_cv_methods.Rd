@@ -26,7 +26,8 @@
 \item{sort_by}{The columns of the summary to sort by, or \code{NULL} to keep the
 grid order. Rows go highest first on every column, and later columns
 break ties in earlier ones. Rows that tie on all of them keep their grid
-order, and rows with \code{NA} go last.}
+order. A row with \code{NA} in a column goes last among the rows that tie on
+the earlier columns.}
 
 \item{levels}{The levels of the bootstrap bands, such as 0.95.}
 

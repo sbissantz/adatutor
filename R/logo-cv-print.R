@@ -10,7 +10,8 @@
 #' @param sort_by The columns of the summary to sort by, or `NULL` to keep the
 #'   grid order. Rows go highest first on every column, and later columns
 #'   break ties in earlier ones. Rows that tie on all of them keep their grid
-#'   order, and rows with `NA` go last.
+#'   order. A row with `NA` in a column goes last among the rows that tie on
+#'   the earlier columns.
 #' @param ... Ignored.
 #'
 #' @return `print()` and `plot()` return `x` invisibly.
