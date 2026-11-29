@@ -55,11 +55,6 @@ test_that("a high rejection rate is reported rather than hidden", {
     ci <- bootstrap(f$y, f$s, n_resample = 300),
     "^[0-9]+\\.[0-9]% of resamples had one class only and were rejected\\.$"
   )
-  expect_true(any(grepl(
-    "had one class only and were rejected",
-    attr(ci, "notes"),
-    fixed = TRUE
-  )))
 })
 
 test_that("stratified resampling never rejects and warns about what it costs", {

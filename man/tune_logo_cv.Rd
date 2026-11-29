@@ -107,7 +107,7 @@ columns section.}
 column.}
 
 \item{group}{The name of the column that defines the folds, such as
-\code{"pid"}.}
+\code{"pid"}. The column must not have missing values.}
 
 \item{holdout}{The levels of \code{group} to hold out, one fold each, in that
 order. The other levels are only trained on. \code{NULL} holds out every
@@ -157,7 +157,8 @@ group.
 \section{Grid columns}{
 
 A column the grid lacks takes the fit's own value, and a column not listed
-for the fit is an error.
+for the fit is an error. Grid columns hold numbers; a factor column is an
+error.
 \itemize{
 \item A fit from \code{\link[=adaboost]{adaboost()}}: \code{depth}, \code{n_iter} and \code{eta} set the depth of the
 boosted tree, the number of rounds and the learning rate. A column named

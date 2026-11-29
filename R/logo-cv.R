@@ -35,7 +35,7 @@
 #' @param data A data frame with the model's variables and the `group`
 #'   column.
 #' @param group The name of the column that defines the folds, such as
-#'   `"pid"`.
+#'   `"pid"`. The column must not have missing values.
 #' @param holdout The levels of `group` to hold out, one fold each, in that
 #'   order. The other levels are only trained on. `NULL` holds out every
 #'   level once.

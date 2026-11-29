@@ -747,6 +747,10 @@ Z1 <- sum(D2_raw)
 D2 <- D2_raw / Z1
 ```
 
+::: {.callout-note title="Check in tutorial"}
+The algorithm box (Step 4, `adatutorial.tex` l. 2147–2148) defines $Z_t = \sum_{i=1}^{m} D_t(i)$. That sum is 1 in every round, so dividing by it would change nothing. This listing and Listing 24 divide by the sum of the updated weights, as the Step 4 prose says ("the sum of all unnormalized observation weights"); here $Z_1$ is 0.887, not 1. Proposed for the box: $Z_t = \sum_{i=1}^{m} D_t(i)\,e^{-\alpha_t\chi_t(i)}$. Check the wording against the box's source, Schapire and Freund (2012, p. 5), at the port. If this listing or the box changes, both must still define $Z_t$ the same way.
+:::
+
 ::: {.callout-important title="Changed since submission"}
 - `y_retro` (`yretro`).
 :::

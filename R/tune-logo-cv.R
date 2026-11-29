@@ -6,7 +6,8 @@
 #'
 #' @section Grid columns:
 #' A column the grid lacks takes the fit's own value, and a column not listed
-#' for the fit is an error.
+#' for the fit is an error. Grid columns hold numbers; a factor column is an
+#' error.
 #' * A fit from [adaboost()]: `depth`, `n_iter` and `eta` set the depth of the
 #'   boosted tree, the number of rounds and the learning rate. A column named
 #'   after an [rpart::rpart.control()] setting, such as `cp` or `minbucket`,

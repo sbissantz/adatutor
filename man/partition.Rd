@@ -14,7 +14,8 @@ gives two sets, \code{prop} and the rest. Several must sum to 1, such as
 \code{c(0.7, 0.15, 0.15)}.}
 
 \item{strata}{The name of a column to stratify on, usually the outcome.
-\code{NULL} draws from the whole data set.}
+The column must not have missing values. \code{NULL} draws from the whole
+data set.}
 }
 \value{
 A list of data frames named \code{set1}, \code{set2}, and so on, one per

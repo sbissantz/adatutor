@@ -10,7 +10,8 @@
 #'   gives two sets, `prop` and the rest. Several must sum to 1, such as
 #'   `c(0.7, 0.15, 0.15)`.
 #' @param strata The name of a column to stratify on, usually the outcome.
-#'   `NULL` draws from the whole data set.
+#'   The column must not have missing values. `NULL` draws from the whole
+#'   data set.
 #'
 #' @return A list of data frames named `set1`, `set2`, and so on, one per
 #'   proportion. Rows keep their original order. The last set takes the rows

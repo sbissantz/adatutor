@@ -34,7 +34,7 @@ fit from \code{\link[xgboost:xgboost]{xgboost::xgboost()}}.}
 column.}
 
 \item{group}{The name of the column that defines the folds, such as
-\code{"pid"}.}
+\code{"pid"}. The column must not have missing values.}
 
 \item{holdout}{The levels of \code{group} to hold out, one fold each, in that
 order. The other levels are only trained on. \code{NULL} holds out every

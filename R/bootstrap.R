@@ -97,15 +97,13 @@ bootstrap.default <- function(
     stop("`conf` must lie strictly between 0 and 1.", call. = FALSE)
   }
 
-  notes <- character(0)
   if (stratified) {
-    note <- paste0(
+    warning(
       "stratified = TRUE holds the class balance fixed, so intervals for the ",
       "prevalence-dependent metrics (auprc, ppv, npv, f1, acc, mcc) are ",
-      "understated. auroc and bacc are unaffected."
+      "understated. auroc and bacc are unaffected.",
+      call. = FALSE
     )
-    notes <- c(notes, note)
-    warning(note, call. = FALSE)
   }
 
   # keep only the names: no class, no print attributes
@@ -183,12 +181,13 @@ bootstrap.default <- function(
     )
 
     if (!stratified && n_dropped / attempts > 0.05) {
-      note <- sprintf(
-        "%.1f%% of resamples had one class only and were rejected.",
-        100 * n_dropped / attempts
+      warning(
+        sprintf(
+          "%.1f%% of resamples had one class only and were rejected.",
+          100 * n_dropped / attempts
+        ),
+        call. = FALSE
       )
-      notes <- c(notes, note)
-      warning(note, call. = FALSE)
     }
   }
 
@@ -204,7 +203,6 @@ bootstrap.default <- function(
   attr(out, "n_resample") <- n_resample
   attr(out, "stratified") <- stratified
   attr(out, "conf") <- conf
-  attr(out, "notes") <- notes
   # keep the draws, so other quantiles need no new resampling
   attr(out, "draws") <- if (kept < n_resample) NULL else draws
   out
