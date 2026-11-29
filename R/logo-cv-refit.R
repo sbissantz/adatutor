@@ -16,9 +16,6 @@ refit_score.adaboost <- function(fit, train, test, setting, ...) {
   formula <- attr(fit, "formula")
   outcome <- all.vars(formula)[1L]
   predictors <- all.vars(formula)[-1L]
-  if (identical(predictors, ".")) {
-    predictors <- setdiff(names(train), outcome)
-  }
   variables <- c(predictors, outcome)
 
   # the fit's control, then the rows' rpart controls, then their depth; the
@@ -202,6 +199,11 @@ refit_call <- function(fit, rows, fun = NULL, args = list()) {
   # the expanded formula, so a `.` cannot reach the group column; the rows
   # themselves, so the call needs no name for them
   call$formula <- formula
+  # a column named `.` leaves the dot in the formula; with the formula's own
+  # columns only, that dot still cannot reach the group column
+  if ("." %in% all.vars(formula)) {
+    rows <- rows[, intersect(all.vars(formula), names(rows)), drop = FALSE]
+  }
   call$data <- rows
   for (name in names(args)) {
     call[[name]] <- args[[name]]

@@ -302,6 +302,9 @@ read_code <- function() {
 #' @noRd
 prepare_worker <- function(session, read_code) {
   # both run with the base environment as their enclosure
+
+  # nocov start: runs on socket workers, where covr starts counting only once
+  # adatutor loads, so the call that spans this body never counts
   tryCatch(
     {
       .libPaths(session$lib_paths)
@@ -338,6 +341,7 @@ prepare_worker <- function(session, read_code) {
     },
     error = function(e) list(error = conditionMessage(e))
   )
+  # nocov end
 }
 
 #' Stop unless every socket worker loaded what this session loaded

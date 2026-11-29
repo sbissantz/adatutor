@@ -131,6 +131,14 @@ test_that("tutplot_boundary() rejects malformed input", {
     tutplot_boundary(list(), altmext),
     "rpart object or the output"
   )
+  # a tree stripped of its terms has no names to read
+  bare <- fit_stump()
+  bare$terms <- NULL
+  expect_error(
+    tutplot_boundary(bare, altmext),
+    "`fit` carries no model terms to read feature names from.",
+    fixed = TRUE
+  )
 })
 
 test_that("a rejected argument leaves no device open and no file", {

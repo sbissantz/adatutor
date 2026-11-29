@@ -531,6 +531,18 @@ test_that("assess(cm) prints no ranking lines, and print() returns invisibly", {
   expect_match(capture.output(print(assess(hand)))[6], "^At threshold  ")
 })
 
+test_that("print.assessment() prints plain numbers once the names changed", {
+  res <- assess(confusion(c(1, 1, 0, 0), c(2, -1, 1, -2)))
+  names(res) <- toupper(names(res))
+  out <- capture.output(shown <- withVisible(print(res)))
+  expect_identical(
+    out,
+    capture.output(print(stats::setNames(as.numeric(res), names(res))))
+  )
+  expect_false(shown$visible)
+  expect_identical(shown$value, res)
+})
+
 test_that("print.confusion() names its threshold above the matrix", {
   out <- capture.output(print(confusion(c(1, 1, 0, 0), c(2, -1, 1, -2), 0.5)))
   expect_identical(out[1], "Confusion matrix")

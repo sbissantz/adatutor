@@ -235,6 +235,23 @@ test_that("a label keeps the rounded cutpoint of a whole-number split", {
   expect_no_match(read_cutpoint(f), ".", fixed = TRUE)
 })
 
+test_that("a label replaces the variable's name in the split drawn", {
+  # read off the display list, so this runs where pdftotext is missing
+  read_split <- function(labels) {
+    drawn <- record_calls(tutplot_cstump(
+      stump(replicate ~ n.o),
+      labels = labels
+    ))
+    find_calls(drawn$calls, "C_text")[[1]][[3]][1]
+  }
+  plain <- read_split(NULL)
+  expect_match(plain, "^n\\.o < [0-9]+$")
+  expect_identical(
+    read_split(c(n.o = "Sample Size")),
+    sub("n.o", "Sample Size", plain, fixed = TRUE)
+  )
+})
+
 test_that("tutplot_cstump() refuses labels it cannot draw", {
   expect_error(
     tutplot_cstump(stump(), labels = list(power.o = quote(italic(P)))),
@@ -1664,6 +1681,12 @@ test_that("tutplot_logoscheme() draws the order it is given, not table()'s", {
     tutplot_logoscheme(pid, levels = c(given, "nope")),
     "nope"
   )
+  # as is a `group` with no rows
+  expect_error(
+    tutplot_logoscheme(character()),
+    "`group` must name the project each row belongs to.",
+    fixed = TRUE
+  )
 })
 
 test_that("tutplot_logoscheme() equal blocks hide what proportional ones show", {
@@ -1699,6 +1722,14 @@ test_that("tutplot_logoscheme() keeps thin projects tall enough to label", {
   # 0 switches the minimum off
   exact <- tutplot_logoscheme(altmext$pid, min_height = 0)
   expect_equal(exact$heights, as.numeric(exact$n) / sum(exact$n))
+
+  # ML2 holds 11 percent, but raising ML1 and ML3 to 0.1 leaves it 0.09, so
+  # it is raised in a second round
+  g <- rep(c("ml1", "ml3", "ml2", "rpp"), c(1, 1, 11, 87))
+  expect_equal(
+    tutplot_logoscheme(g, min_height = 0.1)$heights,
+    c(0.1, 0.1, 0.1, 0.7)
+  )
 })
 
 test_that("tutplot_logoscheme() draws only the projects in `levels`", {
@@ -2278,6 +2309,18 @@ test_that("tutplot_importance() draws labels in place of variable names", {
   expect_false(any(grepl("Oblique", read_pdf_fonts(f), useBytes = TRUE)))
 })
 
+test_that("tutplot_importance() puts plain-text labels on the y-axis", {
+  # read off the display list, so this runs where pdftotext is missing
+  imp <- gauge(boosted_stumps())
+  labels <- c(n.o = "Sample Size", power.o = "Power")
+  drawn <- record_calls(tutplot_importance(imp, labels = labels))
+  named <- imp$variable %in% names(labels)
+  expected <- imp$variable
+  expected[named] <- labels[imp$variable[named]]
+  # one character vector, the top row last, as axis() draws from the bottom
+  expect_identical(find_y_axes(drawn$calls)[[1]][[4]], rev(expected))
+})
+
 test_that("tutplot_importance() refuses labels it cannot place", {
   imp <- gauge(boosted_stumps())
   expect_error(
@@ -2317,6 +2360,25 @@ test_that("tutplot_importance() sizes the left margin to the labels drawn", {
     compute_left_margin(as.expression(list(long))),
     compute_left_margin("p_value.o")
   )
+})
+
+test_that("tutplot_importance() draws an expression() entry as its plotmath", {
+  imp <- gauge(boosted_stumps())
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  measured <- NULL
+  real_margin <- compute_left_margin
+  local_mocked_bindings(
+    compute_left_margin = function(labels) {
+      measured <<- labels
+      real_margin(labels)
+    }
+  )
+  label <- quote(italic(p) ~ Value)
+  tutplot_importance(imp, labels = list(p_value.o = as.expression(label)))
+  # one expression vector of calls, not an expression nested in another
+  expect_true(is.expression(measured))
+  expect_true(any(vapply(measured, identical, logical(1), label)))
 })
 
 test_that("plot.gauge() draws the variable names as typed", {

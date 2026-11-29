@@ -442,6 +442,36 @@ test_that("batches keep each task's random-number stream", {
   expect_length(unique(vapply(batched, `[`, numeric(1), 2L)), 11L)
 })
 
+test_that("batches make a seed when the session has none, as one batch does", {
+  skip_on_os("windows")
+  kinds <- RNGkind()
+  on.exit(do.call(RNGkind, as.list(kinds)), add = TRUE)
+  # last on exit: setting the kind back reseeds, so the old seed goes in after
+  seed <- get0(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit(
+    if (is.null(seed)) {
+      rm(".Random.seed", envir = globalenv())
+    } else {
+      assign(".Random.seed", seed, envir = globalenv())
+    },
+    add = TRUE
+  )
+  RNGkind("L'Ecuyer-CMRG")
+  # as in a new session, before its first draw
+  rm(".Random.seed", envir = globalenv())
+  draw <- function(k) stats::runif(1)
+  real_split <- split_batches
+  local_mocked_bindings(
+    split_batches = function(n_tasks, n_workers, batched) {
+      real_split(n_tasks, n_workers, batched, per_worker = 1L)
+    }
+  )
+  batched <- run_tasks(5, draw, cores = 2, report = \(n) NULL)
+  # the seed it made stays, and one batch from that seed draws the same
+  expect_true(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+  expect_identical(run_tasks(5, draw, cores = 2), batched)
+})
+
 test_that("split_batches() joins a lone last task and can keep one batch", {
   expect_identical(split_batches(5, 2, batched = FALSE), list(1:5))
   expect_identical(

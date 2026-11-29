@@ -100,6 +100,24 @@ test_that("gauge() returns no rows when no tree split, and plot() refuses it", {
   expect_error(plot(imp), "no variable was split on")
 })
 
+test_that("gauge() refuses a list that is no ensemble, or a broken round", {
+  expect_error(
+    gauge(list()),
+    "`fit` is not a fitted ensemble. Pass the list returned by adaboost().",
+    fixed = TRUE
+  )
+  fit <- fit_boosted(maxdepth = 1, n_iter = 3)
+  fit[[2]] <- list(alpha = fit[[2]]$alpha)
+  expect_error(
+    gauge(fit),
+    paste0(
+      "`fit` element 2 has no `h` and `alpha`. ",
+      "Pass the list returned by adaboost()."
+    ),
+    fixed = TRUE
+  )
+})
+
 test_that("plot.gauge() draws top_n lollipops and returns NULL invisibly", {
   imp <- gauge(fit_boosted(maxdepth = 1, n_iter = 20))
 

@@ -1395,6 +1395,17 @@ test_that("holdout rejects a level the group does not have", {
     ),
     "more than once"
   )
+  expect_error(
+    logo_cv(
+      fit,
+      data = df_noholz,
+      group = "pid",
+      holdout = character(),
+      verbose = FALSE
+    ),
+    "`holdout` must name one or more levels of `group`.",
+    fixed = TRUE
+  )
 })
 
 test_that("holding out HOLZ equals a fit on the other projects, scored on HOLZ", {
@@ -1733,6 +1744,23 @@ test_that("on Windows, a task's error and a dead worker reach the user", {
   expect_error(
     run_tasks(4, identity, cores = 2),
     "A parallel worker returned no result"
+  )
+})
+
+test_that("off Windows, a fork that dies stops the run", {
+  skip_on_os("windows")
+  session <- Sys.getpid()
+  kill_second <- function(k) {
+    if (k == 2 && Sys.getpid() != session) {
+      tools::pskill(Sys.getpid())
+    }
+    k
+  }
+  expect_error(
+    # mclapply() also warns that a call delivered no result
+    suppressWarnings(run_tasks(3, kill_second, cores = 2)),
+    "A parallel worker returned no result. Rerun with fewer `cores`.",
+    fixed = TRUE
   )
 })
 
@@ -2859,6 +2887,7 @@ test_that("on Windows, a tree fitted with bare rpart() gives what one core gives
 test_that("on Windows, the tutorial's XGBoost fit gives what one core gives", {
   skip_if_not_installed("xgboost", "3.0.0")
   local_mocked_bindings(read_os_type = function() "windows")
+  divert_worker_traces()
   data(altmext)
   pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
   out_nme <- "replicate"
@@ -3160,6 +3189,24 @@ test_that("on Windows, a fit that uses code of the session stops before any work
     named,
     fixed = TRUE
   )
+  # and an object that holds code, named in a string that get() looks up
+  expect_error(
+    tune(tree_of("I(n.o %/% length(get(\"rules\")))")),
+    paste0(
+      "The fit names `rules` in a string, and this session has an object of ",
+      "that name that holds code. On Windows, parallel workers start empty ",
+      "and may not get that code. Set `cores = 1`, or rename the object in ",
+      "this session."
+    ),
+    fixed = TRUE
+  )
+  # an active binding runs code each time the formula reads it
+  makeActiveBinding("n_now", function() 3, globalenv())
+  on.exit(rm("n_now", envir = globalenv()), add = TRUE)
+  expect_error(
+    tune(tree_of("I(n.o * n_now)")),
+    paste0("`n_now` ", holds_code)
+  )
 
   # a helper in an argument of the call
   formula <- fml
@@ -3233,6 +3280,17 @@ test_that("on Windows, a fit that uses code of the session stops before any work
     "The fit's call holds a function or other code itself",
     fixed = TRUE
   )
+  # and a list do.call() puts there, whose string names the session's gini()
+  tree <- do.call(
+    rpart::rpart,
+    list(
+      formula = formula,
+      data = df_noholz,
+      method = "class",
+      parms = list(split = "gini")
+    )
+  )
+  expect_error(tune(tree), "`gini` in a string, and this session has")
 
   # attached lists, one under a package's name
   attach(
@@ -3287,6 +3345,24 @@ test_that("on Windows, a fit that uses code of the session stops before any work
       "The fit uses `ns` from the attached package splines. On Windows, ",
       "parallel workers load packages but do not attach them. Set ",
       "`cores = 1`, or write `splines::ns()`."
+    ),
+    fixed = TRUE
+  )
+  # a fit made by code inside a package, whose namespace a worker may load
+  # from elsewhere or not at all
+  make_splined <- function(rows) {
+    rpart::rpart(
+      replicate ~ power.o + ns(n.o, df = 2),
+      data = rows,
+      method = "class"
+    )
+  }
+  environment(make_splined) <- asNamespace("splines")
+  expect_error(
+    tune(make_splined(df_noholz)),
+    paste0(
+      "The fit uses `ns` from the package splines. On Windows, parallel ",
+      "workers may not load splines as this session did. Set `cores = 1`."
     ),
     fixed = TRUE
   )
@@ -3382,6 +3458,34 @@ test_that("list_globals() reads a call with an empty argument and classed lists"
   globals <- list_globals(tree, df_noholz)
   expect_identical(globals$prior_table, rbind(c(0.5, 0.5)))
   expect_identical(globals$stamps, get("stamps", envir = globalenv()))
+})
+
+test_that("list_globals() sends a list that holds NULL as a plain value", {
+  local(scales <- list(n = 3, note = NULL), envir = globalenv())
+  on.exit(rm("scales", envir = globalenv()), add = TRUE)
+  formula <- replicate ~ power.o + I(n.o * scales$n)
+  environment(formula) <- globalenv()
+  tree <- rpart::rpart(formula, data = df_noholz, method = "class")
+  expect_identical(
+    list_globals(tree, df_noholz),
+    list(scales = list(n = 3, note = NULL))
+  )
+})
+
+test_that("read_default_homes() trusts no default package it cannot read", {
+  # covr sets this variable, and then no default package counts as attached
+  default_packages <- Sys.getenv("R_DEFAULT_PACKAGES", unset = NA)
+  Sys.unsetenv("R_DEFAULT_PACKAGES")
+  on.exit(
+    if (!is.na(default_packages)) {
+      Sys.setenv(R_DEFAULT_PACKAGES = default_packages)
+    },
+    add = TRUE
+  )
+  expect_length(read_default_homes(), length(list_default_packages()))
+  # as when an attached list carries a default package's name
+  local_mocked_bindings(read_package = function(env, attached) NULL)
+  expect_identical(read_default_homes(), list())
 })
 
 test_that("a tree's grid row sets its rpart controls, over the fit's own", {
@@ -3617,6 +3721,35 @@ test_that("the forest tuner refuses an argument it does not take", {
       verbose = FALSE
     ),
     "Unused argument(s): `ntree`.",
+    fixed = TRUE
+  )
+})
+
+test_that("logo_cv() refuses a regression forest and one without a formula", {
+  skip_if_not_installed("randomForest")
+  set.seed(1)
+  regression <- muffle_partial_matching(
+    randomForest::randomForest(n.o ~ power.o, data = df_noholz, ntree = 5)
+  )
+  expect_error(
+    logo_cv(regression, data = df_noholz, group = "pid", verbose = FALSE),
+    paste0(
+      "`x` must be a classification forest, fitted on a factor outcome: ",
+      "logo_cv() scores its predicted probabilities."
+    ),
+    fixed = TRUE
+  )
+  unrefittable <- muffle_partial_matching(randomForest::randomForest(
+    x = df_noholz[, all.vars(fml)[-1L]],
+    y = df_noholz$replicate,
+    ntree = 5
+  ))
+  expect_error(
+    logo_cv(unrefittable, data = df_noholz, group = "pid", verbose = FALSE),
+    paste0(
+      "`x` must be fitted with a formula, as in randomForest(replicate ~ ., ",
+      "data = d): logo_cv() refits its call on each fold's rows."
+    ),
     fixed = TRUE
   )
 })
@@ -4812,6 +4945,7 @@ test_that("the XGBoost tuner gives the same at any number of cores", {
   expect_identical(run(2), one)
   # on the socket cluster of Windows, which gets the fit serialized
   local_mocked_bindings(read_os_type = function() "windows")
+  divert_worker_traces()
   expect_identical(run(2), one)
 })
 
@@ -5334,6 +5468,62 @@ test_that("logo_cv() refits the fit's split rule, not the default", {
   )
   expect_identical(attr(fit_split("information"), "split"), "information")
   expect_false(identical(info$scores$score, gini$scores$score))
+})
+
+test_that("a lone predictor named `.` stays the only predictor in the refits", {
+  # terms() keeps `replicate ~ .` for this column, so the stored formula does;
+  # the refits must not read the dot as every other column of `data`
+  dotted <- data.frame(
+    replicate = df_noholz$replicate,
+    . = df_noholz$power.o,
+    pid = df_noholz$pid,
+    check.names = FALSE
+  )
+  named <- stats::setNames(dotted, c("replicate", "power", "pid"))
+  cross_validate <- function(frame) {
+    fit <- rpart::rpart(
+      replicate ~ .,
+      data = frame[, 1:2],
+      maxdepth = 1,
+      model = TRUE
+    ) |>
+      adaboost(n_iter = 3, eta = 1, verbose = FALSE)
+    logo_cv(fit, data = frame, group = "pid", verbose = FALSE)
+  }
+  expect_identical(
+    cross_validate(dotted)$scores$score,
+    cross_validate(named)$scores$score
+  )
+})
+
+test_that("a tree and a logistic regression keep a lone `.` predictor alone", {
+  # as for AdaBoost above, with the group column once as text, once as factor
+  dotted <- data.frame(
+    replicate = df_noholz$replicate,
+    . = df_noholz$power.o,
+    pid = df_noholz$pid,
+    check.names = FALSE
+  )
+  fit_tree <- function(frame) {
+    rpart::rpart(replicate ~ ., data = frame, method = "class", maxdepth = 2)
+  }
+  fit_logit <- function(frame) {
+    stats::glm(replicate ~ ., data = frame, family = stats::binomial)
+  }
+  for (as_group in list(as.character, factor)) {
+    dotted$pid <- as_group(df_noholz$pid)
+    named <- stats::setNames(dotted, c("replicate", "power", "pid"))
+    for (fit_model in list(fit_tree, fit_logit)) {
+      cross_validate <- function(frame) {
+        fit <- fit_model(frame[, 1:2])
+        logo_cv(fit, data = frame, group = "pid", verbose = FALSE)
+      }
+      expect_identical(
+        cross_validate(dotted)$scores$score,
+        cross_validate(named)$scores$score
+      )
+    }
+  }
 })
 
 test_that("logo_cv() keeps the held-out scores of every fold", {

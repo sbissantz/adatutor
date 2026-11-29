@@ -587,6 +587,21 @@ test_that("the splitting rule travels with the learner", {
   ) |>
     adaboost(n_iter = 8, eta = 1, verbose = FALSE)
   expect_true(all(vapply(gini, function(z) z$h$parms$split, numeric(1)) == 1))
+
+  # rpart stores NA for a rule it cannot match, as the code 1, and splits by
+  # gini; the ensemble does the same
+  coded <- rpart::rpart(
+    replicate ~ .,
+    data = tr,
+    method = "class",
+    maxdepth = 2,
+    parms = list(split = 1),
+    model = TRUE
+  ) |>
+    adaboost(n_iter = 8, eta = 1, verbose = FALSE)
+  expect_identical(attr(coded, "split"), "gini")
+  expect_true(all(vapply(coded, function(z) z$h$parms$split, numeric(1)) == 1))
+  expect_identical(lapply(coded, `[[`, "alpha"), lapply(gini, `[[`, "alpha"))
 })
 
 test_that("a column named `D` is refused, not boosted on", {
@@ -608,6 +623,28 @@ test_that("a learner adaboost() cannot honor is refused, not ignored", {
     "effect_size.o",
     "replicate"
   )]
+
+  # no tree at all, and a tree without the data every round refits on
+  expect_error(
+    adaboost(
+      lm(n.o ~ power.o, data = tr),
+      n_iter = 3,
+      eta = 1,
+      verbose = FALSE
+    ),
+    "`h` must be a tree fitted with rpart().",
+    fixed = TRUE
+  )
+  expect_error(
+    adaboost(
+      rpart::rpart(replicate ~ ., data = tr, method = "class", maxdepth = 1),
+      n_iter = 3,
+      eta = 1,
+      verbose = FALSE
+    ),
+    "`h` carries no training data: refit it with `model = TRUE`.",
+    fixed = TRUE
+  )
 
   # a regression tree: the loop refits with method = "class", so accepting one
   # would hand back a different kind of model than was passed in

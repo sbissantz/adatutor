@@ -132,7 +132,7 @@ detect_overlap <- function(
 #' @noRd
 check_train <- function(
   overlap,
-  newdata_name = NULL,
+  newdata_name,
   verbose = FALSE,
   defaulted = FALSE
 ) {
@@ -145,11 +145,8 @@ check_train <- function(
   reason <- if (defaulted) {
     "  No `newdata` specified. The model scored its training data."
   } else {
-    what <- if (!is.null(newdata_name)) {
-      paste0("`", deparse1(newdata_name), "`")
-    } else {
-      "that data"
-    }
+    # predict() always has a name here: check_df() refuses `newdata = NULL`
+    what <- paste0("`", deparse1(newdata_name), "`")
     paste0("  ", what, " was also used for training.")
   }
 
@@ -249,11 +246,13 @@ check_tree_fit <- function(x, fn) {
 #' @noRd
 check_forest_fit <- function(x, fn) {
   if (!requireNamespace("randomForest", quietly = TRUE)) {
+    # nocov start: runs only where randomForest is not installed
     stop(
       "A random forest needs the randomForest package. ",
       "Install it with install.packages(\"randomForest\").",
       call. = FALSE
     )
+    # nocov end
   }
   if (!identical(x$type, "classification")) {
     stop(
@@ -279,11 +278,13 @@ check_forest_fit <- function(x, fn) {
 #' @noRd
 check_xgb_fit <- function(x, fn) {
   if (!requireNamespace("xgboost", quietly = TRUE)) {
+    # nocov start: runs only where xgboost is not installed
     stop(
       "An XGBoost fit needs the xgboost package. ",
       "Install it with install.packages(\"xgboost\").",
       call. = FALSE
     )
+    # nocov end
   }
   if (!identical(attr(x, "params")$objective, "binary:logistic")) {
     stop(
