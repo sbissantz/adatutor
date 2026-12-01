@@ -11,8 +11,9 @@
 # - effect_size.o: ssrp723 departs from the paper for ssrp.7 and ssrp.21.
 # - n.o: the n of the focal test (e.g. 51 groups, not 366 participants), the
 #   n behind SSRP's r and p, and behind Altmejd's own power.o.
-# - p_value.o: SSRP's two-sided p (ssrp723 halves ssrp.6's, and ssrp.7's and
-#   ssrp.21's follow their r).
+# - p_value.o: SSRP's two-sided p (ssrp723 halves ssrp.6's, and ssrp.21's
+#   follows its r; ssrp.7's is the same p rounded, 0.018 for 0.0178, which the
+#   1 percent tolerance below still lists).
 # - power.o: from r and n as for every other project (data-raw/power-r.R).
 
 source("data-raw/power-r.R")
