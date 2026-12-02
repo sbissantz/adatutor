@@ -1,9 +1,9 @@
 ---
-title: "A Short Overview"
+title: "A Guided Tour Through the Package"
 bibliography: references.bib
 csl: apa.csl
 vignette: >
-  %\VignetteIndexEntry{A Short Overview}
+  %\VignetteIndexEntry{A Guided Tour Through the Package}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---
@@ -166,10 +166,10 @@ A standard random split:
 #| label: random-split
 # Simple random split
 set.seed(112)
-rand_split <- partition(df, prop = 0.7)
+split_rnd <- partition(df, prop = 0.7)
 
 # Set sizes
-vapply(rand_split, nrow, integer(1))
+vapply(split_rnd, nrow, integer(1))
 ```
 
 ### Stratified Split
@@ -181,9 +181,9 @@ about the share of successes of the whole data:
 #| label: stratified-split
 # Stratified split: the same call, told which variable to hold steady
 set.seed(112)
-strat_split2 <- partition(df, prop = 0.7, strata = "replicate")
-train <- strat_split2$set1
-test <- strat_split2$set2
+split_strat_two <- partition(df, prop = 0.7, strata = "replicate")
+train <- split_strat_two$set1
+test <- split_strat_two$set2
 
 # Share of successes: whole data, training set, test set
 vapply(
@@ -203,14 +203,14 @@ validation and a test set:
 #| label: three-way-split
 # Stratified 70/15/15 split in one call
 set.seed(112)
-strat_split <- partition(
+split_strat <- partition(
   df,
   prop = c(0.7, 0.15, 0.15),
   strata = "replicate"
 )
 
 # Set sizes
-vapply(strat_split, nrow, integer(1))
+vapply(split_strat, nrow, integer(1))
 ```
 
 ### Shipped Splits
@@ -814,8 +814,8 @@ ada_space <- expand.grid(
 
 # Draw four settings at random
 set.seed(112)
-rnd_smpl <- sample(nrow(ada_space), 4)
-ada_hgrid_rnd <- ada_space[rnd_smpl, ]
+smpl_rnd <- sample(nrow(ada_space), 4)
+ada_hgrid_rnd <- ada_space[smpl_rnd, ]
 
 # Score the drawn settings, as for the grid
 logo_rnd <- tune_logo_cv(
