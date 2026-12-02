@@ -207,7 +207,7 @@ train_smpl <- mapply(\(set, n) sample(set$eid, n), set_split, n_train)
 train_ind <- df$eid %in% unlist(train_smpl)
 
 # Combined sets
-strat_diy <- list(train = df[train_ind, ], test = df[!train_ind, ])
+split_strat_diy <- list(train = df[train_ind, ], test = df[!train_ind, ])
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -217,7 +217,7 @@ strat_diy <- list(train = df[train_ind, ], test = df[!train_ind, ])
 ::: {.callout-important title="Changed since submission"}
 - Lambdas (`\(set)`) instead of `function(set)`, and `set$eid` instead of `set[, "eid"]`.
 - `train_smpl` and `train_ind` instead of `strat_idx` and `train_idx`.
-- Returns the list `strat_diy` (train, test) instead of `train` and `testvalid`.
+- Returns the list `split_strat_diy` (train, test) instead of `train` and `testvalid`.
 :::
 
 #### Listing 8
@@ -252,7 +252,7 @@ valid_smpl <- mapply(
 valid_ind <- df$eid %in% unlist(valid_smpl)
 
 # Combined sets
-strat_diy <- list(
+split_strat_diy <- list(
   train = df[train_ind, ],
   valid = df[valid_ind, ],
   test = df[!train_ind & !valid_ind, ]
@@ -261,7 +261,7 @@ strat_diy <- list(
 
 ::: {.callout-important title="Changed since submission"}
 - One pass from the whole data: both set sizes per stratum count from all effects, and the validation sample is drawn from what the training sample left.
-- Returns the list `strat_diy` (train, valid, test) instead of separate sets.
+- Returns the list `split_strat_diy` (train, valid, test) instead of separate sets.
 - Lambdas and `set$eid`, as in Listing 7.
 :::
 
@@ -272,14 +272,14 @@ Do both splits with adatutor.
 ```{r listing-9}
 # Simple random split (two way)
 set.seed(112)
-rand_split <- partition(df, prop = 0.7)
+split_rnd <- partition(df, prop = 0.7)
 
 # Stratified split (three way)
 set.seed(112)
-strat_split <- partition(df, prop = c(0.7, 0.15, 0.15), strata = "replicate")
+split_strat <- partition(df, prop = c(0.7, 0.15, 0.15), strata = "replicate")
 
 # Verification
-mapply(identical, strat_diy, strat_split)
+mapply(identical, split_strat_diy, split_strat)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1374,8 +1374,8 @@ runtime <- system.time({
 runtime["elapsed"]
 
 # AUROC per project
-auc_cv <- sapply(scores, \(s) auroc(s$actual, s$score))
-auc_cv
+auroc_cv <- sapply(scores, \(s) auroc(s$actual, s$score))
+auroc_cv
 
 # Base rate per project
 sapply(scores, \(s) mean(s$actual == "success"))
@@ -1406,8 +1406,8 @@ ada_logo
 
 # Verification
 all.equal(
-  ada_logo$estimates[1, names(auc_cv), "auroc"],
-  auc_cv
+  ada_logo$estimates[1, names(auroc_cv), "auroc"],
+  auroc_cv
 )
 ```
 
@@ -1435,14 +1435,14 @@ Bootstrap the AUROC of one held-out project.
 # Resample the held-out EERP study effects, rescore the fixed margins
 set.seed(112)
 eerp <- scores$eerp
-auc_boot <- replicate(1000, {
+auroc_boot <- replicate(1000, {
   rows <- sample(nrow(eerp), replace = TRUE)
   auroc(eerp$actual[rows], eerp$score[rows])
 })
 
 # Draws with one class only have no AUROC: count them, then drop them
-sum(is.na(auc_boot))
-quantile(auc_boot, c(0.025, 0.975), na.rm = TRUE)
+sum(is.na(auroc_boot))
+quantile(auroc_boot, c(0.025, 0.975), na.rm = TRUE)
 ```
 
 ::: {.callout-important title="Changed since submission"}
@@ -1548,7 +1548,7 @@ Repeating the draw and keeping the test column each time gives the distribution 
 ```{r mc-repeat}
 # Twenty draws, the test column of each
 set.seed(112)
-auc_mc <- numeric(20)
+auroc_mc <- numeric(20)
 for (r in seq_len(20)) {
   df_noholz$part <- "train"
   df_noholz$part[sample(
@@ -1561,9 +1561,9 @@ for (r in seq_len(20)) {
     group = "part",
     holdout = "test"
   )
-  auc_mc[r] <- res_mc$estimates[1, "test", "auroc"]
+  auroc_mc[r] <- res_mc$estimates[1, "test", "auroc"]
 }
-quantile(auc_mc, c(0.025, 0.5, 0.975))
+quantile(auroc_mc, c(0.025, 0.5, 0.975))
 
 # The two columns were for this box only
 df_noholz$fold <- NULL
@@ -1665,9 +1665,9 @@ for (i in seq_len(n_setting)) {
 }
 
 # lower: the mean across projects minus their SD
-proj_auc <- as.matrix(ada_hgrid[proj_nms])
-ada_hgrid$mean <- rowMeans(proj_auc)
-ada_hgrid$sd <- apply(proj_auc, 1, sd)
+auroc_proj <- as.matrix(ada_hgrid[proj_nms])
+ada_hgrid$mean <- rowMeans(auroc_proj)
+ada_hgrid$sd <- apply(auroc_proj, 1, sd)
 ada_hgrid$lower <- ada_hgrid$mean - ada_hgrid$sd
 
 # The grid, ranked by lower, highest first
@@ -1704,9 +1704,9 @@ ada_tune <- tune_logo_cv(
 )
 
 # The AUROC per setting and project, as in Listing 34
-auc_pkg <- ada_tune$estimates[, proj_nms, "auroc"]
+auroc_pkg <- ada_tune$estimates[, proj_nms, "auroc"]
 all.equal(
-  unname(auc_pkg),
+  unname(auroc_pkg),
   unname(as.matrix(ada_hgrid[proj_nms]))
 )
 ```
@@ -1732,9 +1732,9 @@ Draw eight settings at random from the grid.
 ```{r listing-random}
 # Draw eight settings from the grid instead of trying all 18
 set.seed(112)
-rnd_smpl <- sample(nrow(ada_hgrid), 8)
+smpl_rnd <- sample(nrow(ada_hgrid), 8)
 ada_hgrid_rnd <- ada_hgrid[
-  rnd_smpl,
+  smpl_rnd,
   c("depth", "n_iter", "eta")
 ]
 ```
@@ -1854,8 +1854,8 @@ y_final <- predict(
   type = "margin",
   verbose = FALSE
 )
-auc_final <- auroc(df_holz[, out_nme], y_final)
-auc_final
+auroc_final <- auroc(df_holz[, out_nme], y_final)
+auroc_final
 ```
 
 ::: {.callout-important title="Changed since submission"}
@@ -1880,7 +1880,7 @@ ada_holz <- logo_cv(
 )
 
 # Verification
-all.equal(ada_holz$estimates[1, "holz", "auroc"], auc_final)
+all.equal(ada_holz$estimates[1, "holz", "auroc"], auroc_final)
 ```
 
 You can also do this with the adatutor package whoch provides a quick way to bootstrap the final test and VISUALIZE the results?
@@ -2016,7 +2016,7 @@ Run a nested leave-one-group-out cross-validation (about 15 minutes).
 proj_all <- sort(unique(df$pid))
 
 # The AUROC of each held-out project, and the setting its search chose
-auc_nested_diy <- setNames(rep(NA_real_, length(proj_all)), proj_all)
+auroc_nested_diy <- setNames(rep(NA_real_, length(proj_all)), proj_all)
 winners_diy <- list()
 
 runtime_nested <- system.time({
@@ -2054,7 +2054,7 @@ runtime_nested <- system.time({
         verbose = FALSE
       ) |>
       logo_cv(data = df, group = "pid", holdout = rp)
-    auc_nested_diy[[rp]] <- logo_rp$estimates[1, rp, "auroc"]
+    auroc_nested_diy[[rp]] <- logo_rp$estimates[1, rp, "auroc"]
   }
 })
 
@@ -2062,7 +2062,7 @@ runtime_nested <- system.time({
 runtime_nested[["elapsed"]] / 60
 
 # The nested estimates, one per project
-auc_nested_diy |> round(2)
+auroc_nested_diy |> round(2)
 
 # The setting each search chose
 do.call(rbind, winners_diy)
@@ -2102,7 +2102,7 @@ summary(ada_nested)
 # Verification: the seven estimates of Listing 36, matched by project
 all.equal(
   ada_nested$estimates[proj_all, "auroc"],
-  auc_nested_diy
+  auroc_nested_diy
 )
 ```
 
@@ -2199,22 +2199,22 @@ Do both splits with the rsample package.
 
 # Simple random split (two way)
 set.seed(112)
-rand_split_pkg <- rsample::initial_split(df, prop = 0.7)
-train_pkg <- rsample::training(rand_split_pkg)
-test_pkg <- rsample::testing(rand_split_pkg)
+split_rnd_pkg <- rsample::initial_split(df, prop = 0.7)
+train_pkg <- rsample::training(split_rnd_pkg)
+test_pkg <- rsample::testing(split_rnd_pkg)
 
 # Stratified split (three way)
 set.seed(112)
-strat_split_pkg <- rsample::initial_validation_split(
+split_strat_pkg <- rsample::initial_validation_split(
   df,
   prop = c(0.7, 0.15),
   strata = "replicate"
 )
 
 # Training, validation, and test sets
-train_pkg <- rsample::training(strat_split_pkg)
-valid_pkg <- rsample::validation(strat_split_pkg)
-test_pkg <- rsample::testing(strat_split_pkg)
+train_pkg <- rsample::training(split_strat_pkg)
+valid_pkg <- rsample::validation(split_strat_pkg)
+test_pkg <- rsample::testing(split_strat_pkg)
 ```
 
 **TODO** Remove?
@@ -2227,7 +2227,7 @@ The adatutor package is a teaching package. It accompanies this tutorial and ser
 ::: {.callout-important title="Changed since submission"}
 - `rsample::` calls instead of `library(rsample)`, with an install line.
 - The stratified split is now 70/15/15, with `initial_validation_split()`, as in Listing 9; each split re-seeded.
-- Object names `rand_split_pkg`, `strat_split_pkg`, `train_pkg`, `valid_pkg`, `test_pkg` instead of `randsplit`, `stratsplit`, `train`, `testvalid`.
+- Object names `split_rnd_pkg`, `split_strat_pkg`, `train_pkg`, `valid_pkg`, `test_pkg` instead of `randsplit`, `stratsplit`, `train`, `testvalid`.
 :::
 
 #### Listing [NEW]
@@ -2328,7 +2328,7 @@ The functions copy two defaults of `rpart()`. They skip a split that leaves fewe
 
 Write the tree search as four functions, grow the first stump of Listing 19 and a tree of depth 3 under `D2` with them, and check both against `rpart()`.
 
-```{r tree-diy}
+```{r tree-craft}
 # The weighted Gini impurity of a group of study effects, as in Module 2
 measure_impurity <- function(y, w) {
   p <- sum(w[y == "success"]) / sum(w)
@@ -2406,21 +2406,21 @@ predict_tree <- function(tree, x) {
 }
 
 # Depth 1 under the equal weights D1: a stump, and its question
-stump_diy <- grow_tree(train[, pred_nms], y_train, D1, max_depth = 1)
-stump_diy[c("pred_nme", "cut")]
+cstump_craft <- grow_tree(train[, pred_nms], y_train, D1, max_depth = 1)
+cstump_craft[c("pred_nme", "cut")]
 
 # Depth 3 under D2, the weights of round 2 in Listing 24: its questions with
 # four significant digits, and each leaf with its class and n_fx
-tree_diy <- grow_tree(train[, pred_nms], y_train, D2, max_depth = 3)
-str(tree_diy, digits.d = 4)
+tree_craft <- grow_tree(train[, pred_nms], y_train, D2, max_depth = 3)
+str(tree_craft, digits.d = 4)
 
 # Verification: the question of the first stump h1, Listing 19
-stump_diy[["pred_nme"]] == h1$frame$var[1]
-all.equal(stump_diy[["cut"]], h1$splits[1, "index"])
+cstump_craft[["pred_nme"]] == h1$frame$var[1]
+all.equal(cstump_craft[["cut"]], h1$splits[1, "index"])
 
 # Verification: the first question is the stump of round 2 in Listing 24
-tree_diy[["pred_nme"]] == ada_diy$t2$h$frame$var[1]
-all.equal(tree_diy[["cut"]], ada_diy$t2$h$splits[1, "index"])
+tree_craft[["pred_nme"]] == ada_diy$t2$h$frame$var[1]
+all.equal(tree_craft[["cut"]], ada_diy$t2$h$splits[1, "index"])
 
 # Verification: rpart's tree with the same weights and depth, told to keep
 # every split (cp = -1) and to skip its internal cross-validation (xval = 0)
@@ -2441,19 +2441,19 @@ y_pred_rpart <- as.character(
 )
 
 # The same number of questions, the same retrodictions and test predictions
-sum(grepl("pred_nme", names(unlist(tree_diy)))) ==
+sum(grepl("pred_nme", names(unlist(tree_craft)))) ==
   sum(tree_rpart$frame$var != "<leaf>")
-identical(predict_tree(tree_diy, train[, pred_nms]), y_retro_rpart)
-identical(predict_tree(tree_diy, test[, pred_nms]), y_pred_rpart)
+identical(predict_tree(tree_craft, train[, pred_nms]), y_retro_rpart)
+identical(predict_tree(tree_craft, test[, pred_nms]), y_pred_rpart)
 ```
 
-Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first question is that stump: power at 0.547. Three more questions follow, one on power and two on sample size. In the printout, `left` holds the study effects below the cut and `right` those at or above it. Each leaf also shows `n_fx`, the number of study effects it holds. After two questions in a row, three of the four groups stay leaves: they hold 7, 19 and 10 study effects, fewer than 20 (`minsplit`). The fourth splits once more, into 94 and 11. Each leaf predicts the class that carries more than half of its weight, which need not be the class of most of its study effects. The two differ only in the leaf of 7: it holds 3 successes and 4 failures, but the successes carry more than half of its weight. The tree asks as many questions as the tree of `rpart()`, and all retrodictions and test predictions match.
+Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first question is that stump: power at 0.547. Three more questions follow, one on power and two on sample size. In the printout, `left` holds the study effects below the cut and `right` those at or above it. Each leaf also shows `n_fx`, the number of study effects it holds. After two questions in a row, three of the four groups stay leaves: they hold 7, 19 and 10 study effects, fewer than 20 (`minsplit`). The fourth splits once more, into 94 and 11. Each leaf predicts the class that carries more than half of its weight, which need not be the class of most of its study effects. The tree asks as many questions as the tree of `rpart()`, and all retrodictions and test predictions match.
 :::
 
 ::: {.callout-note title="Check in tutorial"}
-- **Verified.** All 7 checks of `tree-diy` print `TRUE` after Listing 31 and its package solution (1 Dec; adatutor 1.0.0 from source, rpart 4.1.27, R 4.6.2). They also print `TRUE` after all 75 earlier chunks of the script, which ran without error and left the objects the chunk reads as they were after Listing 31. Under weights of 1, `D1`, `D2`, the round-10 weights of Listing 24 (replayed from `ada_diy`) and the random weights of Listing 16, at depths 1 to 5, all 25 trees of `grow_tree()` matched `rpart(cp = -1, xval = 0)` in their questions (predictor and exact cut), leaf classes, retrodictions and test predictions.
+- **Verified.** All 7 checks of `tree-craft` print `TRUE` after Listing 31 and its package solution (1 Dec; adatutor 1.0.0 from source, rpart 4.1.27, R 4.6.2). They also print `TRUE` after all 75 earlier chunks of the script, which ran without error and left the objects the chunk reads as they were after Listing 31. Under weights of 1, `D1`, `D2`, the round-10 weights of Listing 24 (replayed from `ada_diy`) and the random weights of Listing 16, at depths 1 to 5, all 25 trees of `grow_tree()` matched `rpart(cp = -1, xval = 0)` in their questions (predictor and exact cut), leaf classes, retrodictions and test predictions.
 - **Numbers in the paragraph.** First question `power.o` at 0.5466, then `power.o` at 0.4164, `n.o` at 399.5 and `n.o` at 186. After two questions in a row, the four groups hold 7, 19, 105 and 10 study effects; the five leaves hold 7, 19, 94, 11 and 10. The listing prints these five as `n_fx`, in this order, and the paragraph gives them; the group of 105 is not printed, because it splits again. The five `n_fx` equal `tree_rpart$frame$n` leaf by leaf and sum to 141, `nrow(train)`; `rpart()` lists its leaves in another order (19, 7, 11, 94, 10). The leaves hold 3, 1, 52, 3 and 8 successes. Only in the leaf of 7 does the class by weight (success, 0.670 of its weight) differ from the class of most study effects (failure, 4 of 7). `print(tree_rpart)` shows the same sizes, but lists the side at or above the cut first at two of the four splits (24 of the 25 trees above do this at least once). Only the group of 19 would split without `minsplit` (`find_split()` asks `power.o < 0.5188`); the groups of 7 and 10 cannot leave 7 on each side.
-- **Display.** `str(tree_diy, digits.d = 4)` shows the questions with their sides and leaves, each leaf with its class and `n_fx`, in 27 lines. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 70 lines.
+- **Display.** `str(tree_craft, digits.d = 4)` shows the questions with their sides and leaves, each leaf with its class and `n_fx`, in 27 lines. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 70 lines.
 - **The name `n_fx`.** The leaf element takes the name that Listing 4 gives the number of study effects (`n_fx <- nrow(df)`). `rpart()` calls the same count `n` (`frame$n`); the leaf does not, because `n` would sit next to the predictor `n.o` (sample size).
 - **Defaults.** The functions copy `minsplit = 20` and `minbucket = 7` from `rpart.control()`. The check tree keeps every split with `cp = -1`, and `xval = 0` only skips rpart's cross-validation: with `xval = 10`, all 25 trees above are the same (`frame`, `splits` and `where`).
 - **The 1 percent rule.** The prose states rpart's default `cp` rule for stumps, which a reader who pastes `grow_tree()` into Listing 24 needs. With the rule (keep a stump's split only if it lowers the root's weighted error by more than 1 percent of that error), AdaBoost with `grow_tree(max_depth = 1)` and `predict_tree()` reproduces all 1,000 model weights of Listing 24 exactly (`identical()`), the same stump in every round, and its 97 rounds without a split (Module 4). Without the rule, every round splits, and the model weights part from those of Listing 24 at round 164.
@@ -2465,7 +2465,7 @@ Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first 
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- New appendix with a new listing, `tree-diy`: a tree grown by four functions (`measure_impurity()`, `find_split()`, `grow_tree()`, `predict_tree()`) and checked against `rpart()`, against the first stump `h1` (Listing 19) and against round 2 of Listing 24. The letter names it, since `latexdiff` cannot mark code.
+- New appendix with a new listing, `tree-craft`: a tree grown by four functions (`measure_impurity()`, `find_split()`, `grow_tree()`, `predict_tree()`) and checked against `rpart()`, against the first stump `h1` (Listing 19) and against round 2 of Listing 24. The letter names it, since `latexdiff` cannot mark code.
 :::
 
 # Appendix C: The AUROC by Hand
@@ -2485,8 +2485,8 @@ Compute the AUROC of Listing 31 by hand, on the margin and on the class labels.
 mgn_success <- y_pred_mgn[y_test == "success"]
 mgn_failure <- y_pred_mgn[y_test == "failure"]
 mgn_diff <- outer(mgn_success, mgn_failure, "-")
-auc_craft <- mean((mgn_diff > 0) + 0.5 * (mgn_diff == 0))
-auc_craft
+auroc_craft <- mean((mgn_diff > 0) + 0.5 * (mgn_diff == 0))
+auroc_craft
 
 # One row per success, one column per failure: every pair once
 dim(mgn_diff)
@@ -2495,20 +2495,20 @@ dim(mgn_diff)
 cls_success <- y_pred_cls[y_test == "success"]
 cls_failure <- y_pred_cls[y_test == "failure"]
 cls_diff <- outer(cls_success, cls_failure, "-")
-auc_cls_craft <- mean((cls_diff > 0) + 0.5 * (cls_diff == 0))
-auc_cls_craft
+auroc_cls_craft <- mean((cls_diff > 0) + 0.5 * (cls_diff == 0))
+auroc_cls_craft
 
 # The number of tied pairs, on the margin and on the class labels
 sum(mgn_diff == 0)
 sum(cls_diff == 0)
 
 # Verification: auroc() on the margin
-all.equal(auc_craft, auroc(y_test, y_pred_mgn))
+all.equal(auroc_craft, auroc(y_test, y_pred_mgn))
 
 # Verification: on the class labels, the balanced accuracy of Listing 31 and
 # auroc() on the labels
-all.equal(auc_cls_craft, (sens + spec) / 2)
-all.equal(auc_cls_craft, auroc(y_test, y_pred_cls))
+all.equal(auroc_cls_craft, (sens + spec) / 2)
+all.equal(auroc_cls_craft, auroc(y_test, y_pred_cls))
 ```
 :::
 
@@ -2639,7 +2639,7 @@ Run the same nested cross-validation with every step by hand (about 25 minutes).
 ```{r listing-36-craft}
 # The nested search of Listing 36 again, with the by-hand steps of Modules 2,
 # 3, 5 and 6 pasted into the loops
-auc_nested_craft <- setNames(rep(NA_real_, length(proj_all)), proj_all)
+auroc_nested_craft <- setNames(rep(NA_real_, length(proj_all)), proj_all)
 winners_craft <- list()
 # Outer loop: each project is held out once and scored once
 for (rp in proj_all) {
@@ -2695,8 +2695,8 @@ for (rp in proj_all) {
     }
   }
   # The winner: the highest lower, the mean over the inner folds minus their SD
-  auc_inner <- as.matrix(ada_hgrid_inner[proj_inner])
-  lower_inner <- rowMeans(auc_inner) - apply(auc_inner, 1, sd)
+  auroc_inner <- as.matrix(ada_hgrid_inner[proj_inner])
+  lower_inner <- rowMeans(auroc_inner) - apply(auroc_inner, 1, sd)
   winners_craft[[rp]] <- ada_hgrid[
     which.max(lower_inner),
     c("depth", "n_iter", "eta")
@@ -2734,11 +2734,11 @@ for (rp in proj_all) {
   y_pred_1m1 <- 2 * y_pred_cstp - 3
   pred_mgn_cv <- as.vector(alpha_cv %*% t(y_pred_1m1))
   # Module 6, Listing 31 again: the held-out project, scored once
-  auc_nested_craft[[rp]] <- auroc(test_cv[, out_nme], pred_mgn_cv)
+  auroc_nested_craft[[rp]] <- auroc(test_cv[, out_nme], pred_mgn_cv)
 }
 
 # The same seven AUROCs as Listing 36
-all.equal(auc_nested_craft, auc_nested_diy)
+all.equal(auroc_nested_craft, auroc_nested_diy)
 
 # The same seven winners as Listing 36
 identical(do.call(rbind, winners_craft), do.call(rbind, winners_diy))
