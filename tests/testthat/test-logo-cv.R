@@ -956,8 +956,8 @@ test_that("print() shows each project's interval of the printed metric", {
   # each column finds its project by name, not by its place in `ci`
   boot$ci <- rev(boot$ci)
   # the cells as printed
-  read_block <- function(metric) {
-    out <- capture.output(print(boot, metric = metric))
+  read_block <- function(metric, x = boot) {
+    out <- capture.output(print(x, metric = metric))
     read.table(
       text = read_printed_intervals(out)[-1],
       header = TRUE,
@@ -1022,6 +1022,25 @@ test_that("print() shows each project's interval of the printed metric", {
     vapply(block, \(cells) max(nchar(cells)), integer(1))
   )
   lines <- read_printed_intervals(capture.output(print(boot, metric = "mcc")))
+  expect_identical(
+    unique(nchar(lines[-1])),
+    nchar("dropped") + sum(1L + widths)
+  )
+
+  # so does a negative upper bound. None is negative here, so plant one on a
+  # copy: rpp's, still above its lower bound
+  planted <- boot
+  planted$ci$rpp$upper[planted$ci$rpp$metric == "mcc"] <- -0.05
+  block <- read_block("mcc", planted)
+  upper <- unlist(block["upper", ])
+  expect_true(any(startsWith(upper, "-")) && !all(startsWith(upper, "-")))
+  widths <- pmax(
+    nchar(names(block)),
+    vapply(block, \(cells) max(nchar(cells)), integer(1))
+  )
+  lines <- read_printed_intervals(
+    capture.output(print(planted, metric = "mcc"))
+  )
   expect_identical(
     unique(nchar(lines[-1])),
     nchar("dropped") + sum(1L + widths)
@@ -1578,6 +1597,7 @@ test_that("cores = 2 gives what one core gives", {
 })
 
 test_that("on Windows, cores = 2 runs a socket cluster and gives what one core gives", {
+  skip_if(isTRUE(count_cores() < 2L))
   local_mocked_bindings(read_os_type = function() "windows")
   grid <- expand.grid(depth = 1:2, n_iter = c(3, 6))
   expect_no_message(
@@ -1805,6 +1825,23 @@ test_that("a grid row without rounds is an error, not a score", {
         verbose = FALSE
       ),
       "`n_iter` must be numbers of 1 or more"
+    )
+  }
+})
+
+test_that("a grid row with a fractional n_iter is an error, not truncated", {
+  # a row of 2.5 scored as 2 rounds, while the grid showed 2.5
+  for (bad in list(c(2.5, 5), c(5, (1 - 0.9) * 30))) {
+    expect_error(
+      tune_logo_cv(
+        fit_ada(),
+        data.frame(n_iter = bad),
+        data = df_noholz,
+        group = "pid",
+        verbose = FALSE
+      ),
+      "grid column `n_iter` must be whole numbers",
+      fixed = TRUE
     )
   }
 })
@@ -3083,6 +3120,7 @@ test_that("on Windows, an argument left out where the fit was made needs nothing
 })
 
 test_that("on Windows, a fit that uses code of the session stops before any worker starts", {
+  skip_if(isTRUE(count_cores() < 2L))
   local_mocked_bindings(
     read_os_type = function() "windows",
     run_socket_tasks = function(...) stop("a worker started")
@@ -3391,6 +3429,7 @@ test_that("on Windows, a fit that uses code of the session stops before any work
 })
 
 test_that("the check runs once per call on Windows, and never off it", {
+  skip_if(isTRUE(count_cores() < 2L))
   grid <- expand.grid(depth = 1:2, n_iter = c(3, 6))
   calls <- 0L
   check <- list_globals
@@ -4403,6 +4442,23 @@ test_that("an XGBoost grid's missing columns take the fit's own values", {
     verbose = FALSE
   )
   expect_identical(given$grid$eta, 0.05)
+})
+
+test_that("an XGBoost grid row with a fractional n_iter is an error", {
+  skip_if_not_installed("xgboost", "3.0.0")
+  # a row of 2.5 scored as 2 rounds, as AdaBoost's did
+  expect_error(
+    tune_logo_cv(
+      fit_xgb(),
+      data.frame(n_iter = c(2.5, 5)),
+      data = df_noholz,
+      group = "pid",
+      outcome = "replicate",
+      verbose = FALSE
+    ),
+    "grid column `n_iter` must be whole numbers",
+    fixed = TRUE
+  )
 })
 
 test_that("an XGBoost fit needs `outcome`, naming the fit's two-level factor", {

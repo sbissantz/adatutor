@@ -756,6 +756,14 @@ normalize_grid <- function(grid, own, settings, controls = character()) {
     if (!is.numeric(n_iter) || anyNA(n_iter) || any(n_iter < 1)) {
       stop("grid column `n_iter` must be numbers of 1 or more.", call. = FALSE)
     }
+    # no tolerance, as the refits truncate: a row of 2.5 would score 2 rounds
+    if (any(n_iter != round(n_iter))) {
+      stop(
+        "grid column `n_iter` must be whole numbers, since boosting runs ",
+        "whole rounds only. Round the column first.",
+        call. = FALSE
+      )
+    }
   }
   grid
 }

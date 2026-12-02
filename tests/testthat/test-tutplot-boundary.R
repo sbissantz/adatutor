@@ -894,12 +894,13 @@ find_highest <- function(parts) {
   max(c(parts$bar, c(parts$ends, parts$legend) + parts$line / 2))
 }
 
-# the size of `label` in inches at `pointsize`
-measure_height <- function(label, cex, pointsize = tutplot_opts$pointsize) {
-  grDevices::pdf(NULL, pointsize = pointsize)
+# the height of `label` in inches at read_strip()'s default pointsize
+measure_height <- function(label, cex) {
+  grDevices::pdf(NULL, pointsize = tutplot_opts$pointsize)
   on.exit(grDevices::dev.off(), add = TRUE)
   graphics::strheight(label, units = "inches", cex = cex)
 }
+# the width of `label` in inches at `pointsize`
 measure_width <- function(label, cex, pointsize = tutplot_opts$pointsize) {
   grDevices::pdf(NULL, pointsize = pointsize)
   on.exit(grDevices::dev.off(), add = TRUE)

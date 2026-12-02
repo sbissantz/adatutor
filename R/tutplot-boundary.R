@@ -193,8 +193,8 @@ tutplot_boundary <- function(
   strip_drawn <- (legend_drawn && identical(legend_pos, "top")) ||
     colorbar_drawn
 
-  # size the top margin from what is drawn: strip, sub-title and title. A bar
-  # too wide for the panel keeps its band: the width is known only after par()
+  # size the top margin from what is drawn: strip, sub-title and title. A color
+  # bar skipped for lack of room keeps its band: room is known only after par()
   top_margin <- 1.0 +
     (if (strip_drawn) 1.9 else 0) +
     (if (!is.null(subtitle)) 1.2 else 0) +

@@ -2367,9 +2367,13 @@ find_split <- function(x, y, w) {
 
 # A tree: the purest question, then a tree one level shallower on each side
 grow_tree <- function(x, y, w, max_depth) {
-  # A leaf predicts the class that carries more than half of its weight
+  # A leaf predicts the class that carries more than half of its weight, and
+  # keeps n_fx, the number of study effects in its group
   p_success <- sum(w[y == "success"]) / sum(w)
-  leaf <- list(class = if (p_success > 0.5) "success" else "failure")
+  leaf <- list(
+    class = if (p_success > 0.5) "success" else "failure",
+    n_fx = length(y)
+  )
   # rpart's default: no split for fewer than 20 study effects (minsplit)
   if (max_depth == 0 || length(y) < 20) {
     return(leaf)
@@ -2405,8 +2409,8 @@ predict_tree <- function(tree, x) {
 stump_diy <- grow_tree(train[, pred_nms], y_train, D1, max_depth = 1)
 stump_diy[c("pred_nme", "cut")]
 
-# Depth 3 under D2, the weights of round 2 in Listing 24: its questions and
-# leaves, with four significant digits
+# Depth 3 under D2, the weights of round 2 in Listing 24: its questions with
+# four significant digits, and each leaf with its class and n_fx
 tree_diy <- grow_tree(train[, pred_nms], y_train, D2, max_depth = 3)
 str(tree_diy, digits.d = 4)
 
@@ -2443,13 +2447,14 @@ identical(predict_tree(tree_diy, train[, pred_nms]), y_retro_rpart)
 identical(predict_tree(tree_diy, test[, pred_nms]), y_pred_rpart)
 ```
 
-Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first question is that stump: power at 0.547. Three more questions follow, one on power and two on sample size. In the printout, `left` holds the study effects below the cut and `right` those at or above it. After two questions in a row, three of the four groups stay leaves, because each holds fewer than 20 study effects (`minsplit`). Each leaf predicts the class that carries more than half of its weight. The tree asks as many questions as the tree of `rpart()`, and all retrodictions and test predictions match.
+Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first question is that stump: power at 0.547. Three more questions follow, one on power and two on sample size. In the printout, `left` holds the study effects below the cut and `right` those at or above it. Each leaf also shows `n_fx`, the number of study effects it holds. After two questions in a row, three of the four groups stay leaves: they hold 7, 19 and 10 study effects, fewer than 20 (`minsplit`). The fourth splits once more, into 94 and 11. Each leaf predicts the class that carries more than half of its weight, which need not be the class of most of its study effects. The two differ only in the leaf of 7: it holds 3 successes and 4 failures, but the successes carry more than half of its weight. The tree asks as many questions as the tree of `rpart()`, and all retrodictions and test predictions match.
 :::
 
 ::: {.callout-note title="Check in tutorial"}
-- **Verified.** All 7 checks of `tree-diy` print `TRUE` after Listing 31 and its package solution (30 Nov; adatutor 1.0.0 from source, rpart 4.1.27, R 4.6.2). They also print `TRUE` after all 75 earlier chunks of the script, which ran without error and left the objects the chunk reads as they were after Listing 31. Under weights of 1, `D1`, `D2`, the round-10 weights of Listing 24 (replayed from `ada_diy`) and the random weights of Listing 16, at depths 1 to 5, all 25 trees of `grow_tree()` matched `rpart(cp = -1, xval = 0)` in their questions (predictor and exact cut), leaf classes, retrodictions and test predictions.
-- **Numbers in the paragraph.** First question `power.o` at 0.5466, then `power.o` at 0.4164, `n.o` at 399.5 and `n.o` at 186. After two questions in a row, the four groups hold 7, 19, 105 and 10 study effects; the five leaves hold 7, 19, 94, 11 and 10. The paragraph gives no sizes, because the listing prints none. `print(tree_rpart)` shows the same sizes, but lists the side at or above the cut first at two of the four splits (24 of the 25 trees above do this at least once). Only the group of 19 would split without `minsplit` (`find_split()` asks `power.o < 0.5188`); the groups of 7 and 10 cannot leave 7 on each side.
-- **Display.** `str(tree_diy, digits.d = 4)` shows the questions with their sides and leaves. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 55 lines.
+- **Verified.** All 7 checks of `tree-diy` print `TRUE` after Listing 31 and its package solution (1 Dec; adatutor 1.0.0 from source, rpart 4.1.27, R 4.6.2). They also print `TRUE` after all 75 earlier chunks of the script, which ran without error and left the objects the chunk reads as they were after Listing 31. Under weights of 1, `D1`, `D2`, the round-10 weights of Listing 24 (replayed from `ada_diy`) and the random weights of Listing 16, at depths 1 to 5, all 25 trees of `grow_tree()` matched `rpart(cp = -1, xval = 0)` in their questions (predictor and exact cut), leaf classes, retrodictions and test predictions.
+- **Numbers in the paragraph.** First question `power.o` at 0.5466, then `power.o` at 0.4164, `n.o` at 399.5 and `n.o` at 186. After two questions in a row, the four groups hold 7, 19, 105 and 10 study effects; the five leaves hold 7, 19, 94, 11 and 10. The listing prints these five as `n_fx`, in this order, and the paragraph gives them; the group of 105 is not printed, because it splits again. The five `n_fx` equal `tree_rpart$frame$n` leaf by leaf and sum to 141, `nrow(train)`; `rpart()` lists its leaves in another order (19, 7, 11, 94, 10). The leaves hold 3, 1, 52, 3 and 8 successes. Only in the leaf of 7 does the class by weight (success, 0.670 of its weight) differ from the class of most study effects (failure, 4 of 7). `print(tree_rpart)` shows the same sizes, but lists the side at or above the cut first at two of the four splits (24 of the 25 trees above do this at least once). Only the group of 19 would split without `minsplit` (`find_split()` asks `power.o < 0.5188`); the groups of 7 and 10 cannot leave 7 on each side.
+- **Display.** `str(tree_diy, digits.d = 4)` shows the questions with their sides and leaves, each leaf with its class and `n_fx`, in 27 lines. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 70 lines.
+- **The name `n_fx`.** The leaf element takes the name that Listing 4 gives the number of study effects (`n_fx <- nrow(df)`). `rpart()` calls the same count `n` (`frame$n`); the leaf does not, because `n` would sit next to the predictor `n.o` (sample size).
 - **Defaults.** The functions copy `minsplit = 20` and `minbucket = 7` from `rpart.control()`. The check tree keeps every split with `cp = -1`, and `xval = 0` only skips rpart's cross-validation: with `xval = 10`, all 25 trees above are the same (`frame`, `splits` and `where`).
 - **The 1 percent rule.** The prose states rpart's default `cp` rule for stumps, which a reader who pastes `grow_tree()` into Listing 24 needs. With the rule (keep a stump's split only if it lowers the root's weighted error by more than 1 percent of that error), AdaBoost with `grow_tree(max_depth = 1)` and `predict_tree()` reproduces all 1,000 model weights of Listing 24 exactly (`identical()`), the same stump in every round, and its 97 rounds without a split (Module 4). Without the rule, every round splits, and the model weights part from those of Listing 24 at round 164.
 - **Ties.** In an exact tie, the functions keep the first split in the order of `pred_nms` and the cuts, while `rpart()` keeps the one its own arithmetic rounds higher. Under random weights (normalized `runif(m)`, seeds 1 to 1,000, depths 1 to 4: 4,000 trees), this changed a question in 51 trees, from 38 of the 1,000 weightings: `effect_size.o` for the functions against `n.o` for `rpart()` in 50, `power.o` against `p_value.o` in 1. None of these ties was at the first question. Each was in a group of 20 to 34 study effects, after two or three questions in a row, and there the two questions split the group the same way, but with the sides swapped. The functions' Gini impurities of the two were exactly equal, and rpart's improvement of its own split was higher by less than 3e-13 of its value. The retrodictions and test predictions matched in all 51, but new study effects can go another way: in 5 of the 51 trees, one study effect of the unused validation set got a different prediction.

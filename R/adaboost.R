@@ -102,6 +102,14 @@ adaboost <- function(
     check_length(model_frame)
     check_eta(eta)
     check_numeric(n_iter)
+    # no tolerance, as the loop truncates: 2.5 would fit 2 trees and store 2.5
+    if (length(n_iter) == 1L && !is.na(n_iter) && n_iter != round(n_iter)) {
+      stop(
+        "`n_iter` is not a whole number, and boosting runs whole rounds only. ",
+        "Round it first, such as with round(n_iter).",
+        call. = FALSE
+      )
+    }
     if (verbose) mark_done()
   }
 

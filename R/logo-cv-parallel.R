@@ -142,7 +142,7 @@ split_batches <- function(n_tasks, n_workers, batched, per_worker = 16L) {
     return(list(tasks))
   }
   # a batch waits for its slowest task; 16 per worker keep that idle time to a
-  # few seconds in 100, and smaller batches move the bar more often
+  # few in 100, and smaller batches move the bar more often
   size <- n_workers * per_worker
   batches <- unname(split(tasks, (tasks - 1L) %/% size))
   # mclapply() runs a batch of one task in this session, not on a fork

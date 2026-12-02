@@ -616,6 +616,32 @@ test_that("a column named `D` is refused, not boosted on", {
   )
 })
 
+test_that("a fractional n_iter is refused, not truncated", {
+  d <- altmext_splits$train[, c("power.o", "n.o", "replicate")]
+  h <- rpart::rpart(replicate ~ ., data = d, maxdepth = 1, model = TRUE)
+  # 2.5 fitted 2 trees and stored 2.5; the near-3 value fitted 2 as well
+  for (bad in c(2.5, (1 - 0.9) * 30)) {
+    expect_error(
+      adaboost(h, n_iter = bad, eta = 1, verbose = FALSE),
+      "`n_iter` is not a whole number",
+      fixed = TRUE
+    )
+  }
+  expect_length(adaboost(h, n_iter = 2L, eta = 1, verbose = FALSE), 2L)
+  # NA and a vector keep their old errors, not one from this check's `if`
+  for (other in list(NA_real_, c(2, 3))) {
+    error <- tryCatch(
+      adaboost(h, n_iter = other, eta = 1, verbose = FALSE),
+      error = conditionMessage
+    )
+    expect_no_match(error, "whole number|TRUE/FALSE|logical\\(1\\)")
+  }
+  # unchecked, as before
+  expect_no_error(
+    adaboost(h, n_iter = 2.5, eta = 1, verbose = FALSE, check_inputs = FALSE)
+  )
+})
+
 test_that("a learner adaboost() cannot honor is refused, not ignored", {
   tr <- altmext_splits$train[, c(
     "power.o",
