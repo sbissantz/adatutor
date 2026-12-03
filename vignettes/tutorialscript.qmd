@@ -591,7 +591,7 @@ tutplot_cstump(
 :::
 
 ##### TODO: Moving beyond classification stump Add trees 
-A stump splits the data once. A deeper classification tree repeats this step: it splits each of the two groups again, by the same rule, using only the study effects in that group. A tree of depth 2 thus asks up to two questions in a row and ends in up to four leaves. A tree of depth 3 asks up to three. In rpart(), the argument maxdepth sets how often the tree may split in a row. We continue with stumps, the classic weak learner for AdaBoost, (easier to understand and implement) but challenge this assumption, returning to tree depth as a hyperparameter in Module 7. Appendix B grows such a tree by hand, one question at a time.
+A stump splits the data once. A deeper classification tree repeats this step: it splits each of the two groups again, by the same rule, using only the study effects in that group. A tree of depth 2 thus asks up to two questions in a row and ends in up to four leaves. A tree of depth 3 asks up to three. In rpart() [@rpart], the argument maxdepth sets how often the tree may split in a row. We continue with stumps, the classic weak learner for AdaBoost, (easier to understand and implement) but challenge this assumption, returning to tree depth as a hyperparameter in Module 7. Appendix B grows such a tree by hand, one question at a time.
 (1) Add a code with maxdepth 2
 (2) Add code for plot 
 (3) Add a tutplot?
