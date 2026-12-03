@@ -259,7 +259,7 @@ It refuses a tree that is not a classification tree, one fitted with `weights`,
 and one with a `prior` or a `loss` matrix. Boosting sets its own observation
 weights in every round, and the prior follows from them.
 
-`model = TRUE` is the one requirement. `rpart()` keeps the outcome but discards
+`model = TRUE` is the one requirement. `rpart()` [@rpart] keeps the outcome but discards
 the predictors unless asked to keep them, and `adaboost()` has to refit this
 tree on reweighted data, so it needs the data the tree was grown on.
 
