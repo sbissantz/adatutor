@@ -13,9 +13,10 @@ except that \code{xval} and \code{maxsurrogate} are set to 0. Its formula may
 transform columns of the data, as in \code{log(n.o)}, but must not name other
 objects.}
 
-\item{n_iter}{The number of boosting rounds.}
+\item{n_iter}{The number of boosting rounds. It must be a whole number of 1
+or more.}
 
-\item{eta}{The learning rate.}
+\item{eta}{The learning rate. It must be a number above 0.}
 
 \item{keep_data}{Whether to store the training data on the fit, so that
 \code{predict()} can run without \code{newdata}.}
