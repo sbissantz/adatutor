@@ -1846,6 +1846,235 @@ test_that("a grid row with a fractional n_iter is an error, not truncated", {
   }
 })
 
+test_that("an n_iter of Inf is an error before any refit", {
+  # Inf passed both checks and stopped at the refit with a base R error
+  expect_identical(
+    tryCatch(
+      tune_logo_cv(
+        fit_ada(),
+        data.frame(n_iter = c(Inf, 5)),
+        data = df_noholz,
+        group = "pid",
+        verbose = FALSE
+      ),
+      error = conditionMessage
+    ),
+    "grid column `n_iter` must be numbers of 1 or more."
+  )
+  # adaboost() cannot store Inf, so set the attribute by hand
+  fit <- fit_ada()
+  attr(fit, "n_iter") <- Inf
+  expect_identical(
+    tryCatch(
+      logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE),
+      error = conditionMessage
+    ),
+    paste0(
+      "The fit's `n_iter` is not a number of 1 or more. ",
+      "Refit it with a whole number of 1 or more rounds."
+    )
+  )
+})
+
+test_that("a fit's own bad n_iter is named as the fit's, not a grid column", {
+  # adaboost(check_inputs = FALSE) lets these through; the caller wrote no
+  # grid column, so an error about one would point at nothing
+  h <- rpart::rpart(
+    fml,
+    data = df_noholz,
+    method = "class",
+    model = TRUE,
+    maxdepth = 1
+  )
+  fit_unchecked <- function(n_iter) {
+    adaboost(h, n_iter = n_iter, eta = 1, verbose = FALSE, check_inputs = FALSE)
+  }
+  run_both <- function(fit, grid) {
+    list(
+      tryCatch(
+        logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE),
+        error = conditionMessage
+      ),
+      tryCatch(
+        tune_logo_cv(
+          fit,
+          grid,
+          data = df_noholz,
+          group = "pid",
+          verbose = FALSE
+        ),
+        error = conditionMessage
+      )
+    )
+  }
+  expected <- list(
+    "2.5" = paste0(
+      "The fit's `n_iter` is not a whole number, and boosting runs whole ",
+      "rounds only. Refit it with a whole number of rounds."
+    ),
+    "3" = paste0(
+      "The fit's `n_iter` is not a number of 1 or more. ",
+      "Refit it with a whole number of 1 or more rounds."
+    )
+  )
+  # 2.5 fits 2 trees; "3" fits 3 trees but is stored as text
+  for (bad in list(2.5, "3")) {
+    errors <- run_both(fit_unchecked(bad), data.frame(eta = c(0.5, 1)))
+    for (error in errors) {
+      expect_identical(error, expected[[as.character(bad)]])
+      expect_no_match(error, "grid column", fixed = TRUE)
+    }
+  }
+
+  # a grid that sets n_iter replaces the fit's value: a whole column runs,
+  # and a bad one keeps the grid's own message
+  fit <- fit_unchecked(2.5)
+  expect_s3_class(
+    tune_logo_cv(
+      fit,
+      data.frame(n_iter = c(2, 3)),
+      data = df_noholz,
+      group = "pid",
+      verbose = FALSE
+    ),
+    "logo_cv"
+  )
+  grid_errors <- list(
+    "2.5" = paste0(
+      "grid column `n_iter` must be whole numbers, since boosting runs ",
+      "whole rounds only. Round the column first."
+    ),
+    "0" = "grid column `n_iter` must be numbers of 1 or more."
+  )
+  for (bad in names(grid_errors)) {
+    error <- tryCatch(
+      tune_logo_cv(
+        fit,
+        data.frame(n_iter = c(as.numeric(bad), 3)),
+        data = df_noholz,
+        group = "pid",
+        verbose = FALSE
+      ),
+      error = conditionMessage
+    )
+    expect_identical(error, grid_errors[[bad]])
+  }
+})
+
+test_that("a grid eta that is not above 0 is an error, not a score", {
+  # 0 scored every row 0 and -1 voted against each tree; the rest stopped
+  # with raw base R errors at the first refit
+  fit <- fit_ada(n_iter = 3)
+  tune <- function(grid, nested = FALSE) {
+    tryCatch(
+      tune_logo_cv(
+        fit,
+        grid,
+        data = df_noholz,
+        group = "pid",
+        nested = nested,
+        verbose = FALSE
+      ),
+      error = conditionMessage
+    )
+  }
+  bad_columns <- list(
+    c(0, 1),
+    c(-1, 1),
+    c(NA, 1),
+    c(NaN, 1),
+    c(Inf, 1),
+    c(-Inf, 1),
+    NA,
+    c("0.5", "1")
+  )
+  for (bad in bad_columns) {
+    expect_identical(
+      tune(data.frame(eta = bad)),
+      "grid column `eta` must be numbers above 0.",
+      label = deparse1(bad)
+    )
+  }
+  # nested too: the grid is checked before any search
+  expect_identical(
+    tune(data.frame(eta = c(0, 1)), nested = TRUE),
+    "grid column `eta` must be numbers above 0."
+  )
+})
+
+test_that("a fit's own bad eta is named as the fit's, not a grid column", {
+  # adaboost(check_inputs = FALSE) lets 0, -1 and a vector through; the
+  # caller wrote no grid column, so an error about one would point at nothing
+  h <- rpart::rpart(
+    fml,
+    data = df_noholz,
+    method = "class",
+    model = TRUE,
+    maxdepth = 1
+  )
+  fit_unchecked <- function(eta) {
+    adaboost(h, n_iter = 3, eta = eta, verbose = FALSE, check_inputs = FALSE)
+  }
+  run_both <- function(fit, grid) {
+    list(
+      tryCatch(
+        logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE),
+        error = conditionMessage
+      ),
+      tryCatch(
+        tune_logo_cv(
+          fit,
+          grid,
+          data = df_noholz,
+          group = "pid",
+          verbose = FALSE
+        ),
+        error = conditionMessage
+      )
+    )
+  }
+  expected <- paste0(
+    "The fit's `eta` is not one number above 0. ",
+    "Refit it with a learning rate above 0."
+  )
+  fits <- lapply(list(0, -1, c(1, 0.5)), fit_unchecked)
+  # adaboost() cannot store these, so set the attribute by hand
+  for (bad in list(NA_real_, Inf, "1")) {
+    fit <- fit_unchecked(1)
+    attr(fit, "eta") <- bad
+    fits <- c(fits, list(fit))
+  }
+  for (fit in fits) {
+    for (error in run_both(fit, data.frame(n_iter = c(2, 3)))) {
+      expect_identical(error, expected, label = deparse1(attr(fit, "eta")))
+      expect_no_match(error, "grid column", fixed = TRUE)
+    }
+  }
+  # logo_cv() checks the fit before it reads the setting, so an empty eta is
+  # named as well
+  fit <- fit_unchecked(1)
+  attr(fit, "eta") <- numeric(0)
+  expect_identical(run_both(fit, data.frame(n_iter = 2))[[1]], expected)
+
+  # a grid that sets eta replaces the fit's value: a whole column runs, and a
+  # bad one keeps the grid's own message
+  fit <- fit_unchecked(0)
+  expect_s3_class(
+    tune_logo_cv(
+      fit,
+      data.frame(eta = c(0.5, 1)),
+      data = df_noholz,
+      group = "pid",
+      verbose = FALSE
+    ),
+    "logo_cv"
+  )
+  expect_identical(
+    run_both(fit, data.frame(eta = c(-1, 1)))[[2]],
+    "grid column `eta` must be numbers above 0."
+  )
+})
+
 test_that("cores above what the computer has are lowered, with a message", {
   # no run here: on Windows, cores = 2 starts socket workers, which stop
   # when a mock makes this session's adatutor code differ from theirs
@@ -4459,6 +4688,84 @@ test_that("an XGBoost grid row with a fractional n_iter is an error", {
     "grid column `n_iter` must be whole numbers",
     fixed = TRUE
   )
+})
+
+test_that("a 0-round XGBoost fit is named as the fit's, not a grid column", {
+  skip_if_not_installed("xgboost", "3.0.0")
+  # xgboost() fits 0 rounds when asked, and a grid without n_iter takes the
+  # fit's; it makes 2.5 into 3 rounds, so only this message can arise
+  fit <- fit_xgb(nrounds = 0)
+  tune <- function(grid) {
+    tryCatch(
+      tune_logo_cv(
+        fit,
+        grid,
+        data = df_noholz,
+        group = "pid",
+        outcome = "replicate",
+        verbose = FALSE
+      ),
+      error = conditionMessage
+    )
+  }
+  error <- tune(data.frame(lambda = c(1, 5)))
+  expect_identical(
+    error,
+    paste0(
+      "The fit's `n_iter` is not a number of 1 or more. ",
+      "Refit it with a whole number of 1 or more rounds."
+    )
+  )
+  expect_no_match(error, "grid column", fixed = TRUE)
+  # a grid that sets n_iter keeps the grid's own message
+  expect_identical(
+    tune(data.frame(n_iter = c(0, 5))),
+    "grid column `n_iter` must be numbers of 1 or more."
+  )
+})
+
+test_that("logo_cv() refuses a 0-round XGBoost fit", {
+  skip_if_not_installed("xgboost", "3.0.0")
+  # it ran and scored every row with one value, an auroc of 0.5 on each fold
+  error <- tryCatch(
+    logo_cv(
+      fit_xgb(nrounds = 0),
+      data = df_noholz,
+      group = "pid",
+      outcome = "replicate",
+      verbose = FALSE
+    ),
+    error = conditionMessage
+  )
+  expect_identical(
+    error,
+    paste0(
+      "The fit's `n_iter` is not a number of 1 or more. ",
+      "Refit it with a whole number of 1 or more rounds."
+    )
+  )
+})
+
+test_that("an XGBoost eta keeps xgboost's own rule, not AdaBoost's", {
+  skip_if_not_installed("xgboost", "3.0.0")
+  # xgboost() fits a rate of 0, so the AdaBoost check must not refuse it
+  res <- tune_logo_cv(
+    fit_xgb(nrounds = 2),
+    data.frame(eta = c(0, 0.3)),
+    data = df_noholz,
+    group = "pid",
+    outcome = "replicate",
+    verbose = FALSE
+  )
+  expect_identical(res$grid$eta, c(0, 0.3))
+  own <- logo_cv(
+    fit_xgb(nrounds = 2, learning_rate = 0),
+    data = df_noholz,
+    group = "pid",
+    outcome = "replicate",
+    verbose = FALSE
+  )
+  expect_identical(own$grid$eta, 0)
 })
 
 test_that("an XGBoost fit needs `outcome`, naming the fit's two-level factor", {

@@ -16,8 +16,9 @@
 #'   except that `xval` and `maxsurrogate` are set to 0. Its formula may
 #'   transform columns of the data, as in `log(n.o)`, but must not name other
 #'   objects.
-#' @param n_iter The number of boosting rounds.
-#' @param eta The learning rate.
+#' @param n_iter The number of boosting rounds. It must be a whole number of 1
+#'   or more.
+#' @param eta The learning rate. It must be a number above 0.
 #' @param keep_data Whether to store the training data on the fit, so that
 #'   `predict()` can run without `newdata`.
 #' @param check_inputs Whether to check the inputs.
@@ -102,8 +103,12 @@ adaboost <- function(
     check_length(model_frame)
     check_eta(eta)
     check_numeric(n_iter)
+    # length first, so the other tests see one value
+    if (length(n_iter) != 1L || !is.finite(n_iter) || n_iter < 1) {
+      stop("`n_iter` must be one whole number of 1 or more.", call. = FALSE)
+    }
     # no tolerance, as the loop truncates: 2.5 would fit 2 trees and store 2.5
-    if (length(n_iter) == 1L && !is.na(n_iter) && n_iter != round(n_iter)) {
+    if (n_iter != round(n_iter)) {
       stop(
         "`n_iter` is not a whole number, and boosting runs whole rounds only. ",
         "Round it first, such as with round(n_iter).",

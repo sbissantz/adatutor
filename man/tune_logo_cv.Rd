@@ -158,10 +158,11 @@ group.
 
 A column the grid lacks takes the fit's own value, and a column not listed
 for the fit is an error. Grid columns hold numbers; a factor column is an
-error.
+error. An \code{n_iter} column must hold whole numbers of 1 or more.
 \itemize{
 \item A fit from \code{\link[=adaboost]{adaboost()}}: \code{depth}, \code{n_iter} and \code{eta} set the depth of the
-boosted tree, the number of rounds and the learning rate. A column named
+boosted tree, the number of rounds and the learning rate. An \code{eta} column
+must hold numbers above 0. A column named
 after an \code{\link[rpart:rpart.control]{rpart::rpart.control()}} setting, such as \code{cp} or \code{minbucket},
 sets that control for its row, except \code{xval} and \code{maxsurrogate}, which
 stay 0. \code{maxdepth} is not a grid column, because \code{depth} sets it.

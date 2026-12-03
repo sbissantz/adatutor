@@ -7,9 +7,10 @@
 #' @section Grid columns:
 #' A column the grid lacks takes the fit's own value, and a column not listed
 #' for the fit is an error. Grid columns hold numbers; a factor column is an
-#' error.
+#' error. An `n_iter` column must hold whole numbers of 1 or more.
 #' * A fit from [adaboost()]: `depth`, `n_iter` and `eta` set the depth of the
-#'   boosted tree, the number of rounds and the learning rate. A column named
+#'   boosted tree, the number of rounds and the learning rate. An `eta` column
+#'   must hold numbers above 0. A column named
 #'   after an [rpart::rpart.control()] setting, such as `cp` or `minbucket`,
 #'   sets that control for its row, except `xval` and `maxsurrogate`, which
 #'   stay 0. `maxdepth` is not a grid column, because `depth` sets it.
@@ -160,7 +161,9 @@ tune_logo_cv.adaboost <- function(
     grid,
     own = read_setting(x),
     settings = c("depth", "n_iter", "eta"),
-    controls = list_tree_controls()
+    controls = list_tree_controls(),
+    # AdaBoost only: xgboost() fits a rate of 0 and refuses a negative one
+    positive_eta = TRUE
   )
   folds <- read_folds(data, group, holdout)
   cores <- choose_cores(cores)
@@ -706,8 +709,15 @@ list_xgb_settings <- function() {
 #' @param own The fit's own setting as a one-row grid.
 #' @param settings The columns a grid may hold for the model.
 #' @param controls The rpart controls a grid may set.
+#' @param positive_eta Whether `eta`, in the grid or in `own`, must be above 0.
 #' @noRd
-normalize_grid <- function(grid, own, settings, controls = character()) {
+normalize_grid <- function(
+  grid,
+  own,
+  settings,
+  controls = character(),
+  positive_eta = FALSE
+) {
   grid <- as.data.frame(grid)
   if (nrow(grid) == 0L) {
     stop("`grid` has no rows.", call. = FALSE)
@@ -747,13 +757,19 @@ normalize_grid <- function(grid, own, settings, controls = character()) {
       call. = FALSE
     )
   }
+  if ("n_iter" %in% settings && !"n_iter" %in% names(grid)) {
+    check_fit_n_iter(own[["n_iter"]])
+  }
+  if (positive_eta && !"eta" %in% names(grid)) {
+    check_fit_eta(own[["eta"]])
+  }
   for (column in setdiff(names(own), names(grid))) {
     grid[[column]] <- own[[column]]
   }
   if ("n_iter" %in% settings) {
     # rows share a fit, so a row without rounds would score 0 rather than fail
     n_iter <- grid$n_iter
-    if (!is.numeric(n_iter) || anyNA(n_iter) || any(n_iter < 1)) {
+    if (!is.numeric(n_iter) || !all(is.finite(n_iter)) || any(n_iter < 1)) {
       stop("grid column `n_iter` must be numbers of 1 or more.", call. = FALSE)
     }
     # no tolerance, as the refits truncate: a row of 2.5 would score 2 rounds
@@ -763,6 +779,14 @@ normalize_grid <- function(grid, own, settings, controls = character()) {
         "whole rounds only. Round the column first.",
         call. = FALSE
       )
+    }
+  }
+  if (positive_eta) {
+    # the refits run unchecked: a row of 0 would score 0, and one below 0
+    # would vote against each tree
+    eta <- grid$eta
+    if (!is.numeric(eta) || !all(is.finite(eta)) || any(eta <= 0)) {
+      stop("grid column `eta` must be numbers above 0.", call. = FALSE)
     }
   }
   grid

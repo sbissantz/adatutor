@@ -20,7 +20,7 @@ check_df <- function(x) {
   }
 }
 
-#' Stop unless `eta` is numeric; note when it is above 1
+#' Stop unless `eta` is one number above 0; note when it is above 1
 #' @noRd
 check_eta <- function(x) {
   argument <- deparse1(substitute(x))
@@ -34,10 +34,14 @@ check_eta <- function(x) {
       "` is valid.",
       call. = FALSE
     )
-  } else {
-    if (x > 1) {
-      message("The value of `eta` is greater than 1. Think about overfitting.")
-    }
+  }
+  # length first, so the other tests see one value; 0 gives every tree a
+  # weight of 0, and a negative rate votes against each tree
+  if (length(x) != 1L || !is.finite(x) || x <= 0) {
+    stop("`eta` must be one number above 0.", call. = FALSE)
+  }
+  if (x > 1) {
+    message("The value of `eta` is greater than 1. Think about overfitting.")
   }
 }
 
@@ -222,6 +226,41 @@ check_ada_fit <- function(fit) {
       "`fit` element ",
       which(!ok)[1L],
       " has no `h` and `alpha`. Pass the list returned by adaboost().",
+      call. = FALSE
+    )
+  }
+}
+
+#' Stop unless a fit's own `n_iter` is a whole number of 1 or more
+#' @noRd
+check_fit_n_iter <- function(n_iter) {
+  # the grid checks name a column the caller wrote; a bad value here comes
+  # from adaboost(check_inputs = FALSE) or xgboost(nrounds = 0)
+  if (!is.numeric(n_iter) || !all(is.finite(n_iter)) || any(n_iter < 1)) {
+    stop(
+      "The fit's `n_iter` is not a number of 1 or more. ",
+      "Refit it with a whole number of 1 or more rounds.",
+      call. = FALSE
+    )
+  }
+  if (any(n_iter != round(n_iter))) {
+    stop(
+      "The fit's `n_iter` is not a whole number, and boosting runs whole ",
+      "rounds only. Refit it with a whole number of rounds.",
+      call. = FALSE
+    )
+  }
+}
+
+#' Stop unless an adaboost() fit's own `eta` is one number above 0
+#' @noRd
+check_fit_eta <- function(eta) {
+  # the grid checks name a column the caller wrote; a bad value here comes
+  # from adaboost(check_inputs = FALSE)
+  if (!is.numeric(eta) || length(eta) != 1L || !is.finite(eta) || eta <= 0) {
+    stop(
+      "The fit's `eta` is not one number above 0. ",
+      "Refit it with a learning rate above 0.",
       call. = FALSE
     )
   }

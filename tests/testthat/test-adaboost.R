@@ -628,18 +628,98 @@ test_that("a fractional n_iter is refused, not truncated", {
     )
   }
   expect_length(adaboost(h, n_iter = 2L, eta = 1, verbose = FALSE), 2L)
-  # NA and a vector keep their old errors, not one from this check's `if`
-  for (other in list(NA_real_, c(2, 3))) {
-    error <- tryCatch(
-      adaboost(h, n_iter = other, eta = 1, verbose = FALSE),
-      error = conditionMessage
-    )
-    expect_no_match(error, "whole number|TRUE/FALSE|logical\\(1\\)")
-  }
   # unchecked, as before
   expect_no_error(
     adaboost(h, n_iter = 2.5, eta = 1, verbose = FALSE, check_inputs = FALSE)
   )
+})
+
+test_that("an n_iter that is not one number of 1 or more is refused", {
+  d <- altmext_splits$train[, c("power.o", "n.o", "replicate")]
+  h <- rpart::rpart(replicate ~ ., data = d, maxdepth = 1, model = TRUE)
+  run <- function(n_iter) {
+    tryCatch(
+      adaboost(h, n_iter = n_iter, eta = 1, verbose = FALSE),
+      error = conditionMessage
+    )
+  }
+  # these stopped with raw base R errors, and 0.5 with the fractional message
+  for (bad in list(0, -1, NA_real_, Inf, c(2, 3), 0.5)) {
+    expect_identical(
+      run(bad),
+      "`n_iter` must be one whole number of 1 or more.",
+      label = deparse1(bad)
+    )
+  }
+  # a logical NA and text are not numbers at all
+  for (other in list(NA, "3")) {
+    expect_identical(
+      run(other),
+      "`n_iter` is not a numeric value. Check that `n_iter` is valid.",
+      label = deparse1(other)
+    )
+  }
+  # a whole number of 1 or more still runs, double or integer
+  for (good in list(1, 2L, 3)) {
+    fit <- run(good)
+    expect_s3_class(fit, "adaboost")
+    expect_length(fit, good)
+  }
+})
+
+test_that("an eta that is not one number above 0 is refused", {
+  d <- altmext_splits$train[, c("power.o", "n.o", "replicate")]
+  h <- rpart::rpart(replicate ~ ., data = d, maxdepth = 1, model = TRUE)
+  run <- function(eta, check_inputs = TRUE) {
+    tryCatch(
+      adaboost(
+        h,
+        n_iter = 3,
+        eta = eta,
+        verbose = FALSE,
+        check_inputs = check_inputs
+      ),
+      error = conditionMessage
+    )
+  }
+  # 0 gave every tree a weight of 0 and -1 voted against each tree; the rest
+  # stopped with raw base R errors
+  for (bad in list(0, -1, NA_real_, NaN, Inf, -Inf, c(1, 0.5), numeric(0))) {
+    expect_identical(
+      run(bad),
+      "`eta` must be one number above 0.",
+      label = deparse1(bad)
+    )
+  }
+  # a logical NA and text are not numbers at all
+  for (other in list(NA, "1")) {
+    expect_identical(
+      run(other),
+      "`eta` is not a numeric value. Check that `eta` is valid.",
+      label = deparse1(other)
+    )
+  }
+  # Inf stops before the note on overfitting, which it used to print
+  expect_no_message(run(Inf))
+
+  # a number above 0 still runs, double or integer
+  for (good in list(1e-10, 0.5, 1, 1L)) {
+    fit <- run(good)
+    expect_s3_class(fit, "adaboost")
+    expect_identical(attr(fit, "eta"), good)
+  }
+  # above 1 runs with the note, as before
+  expect_message(
+    fit <- run(1.5),
+    "The value of `eta` is greater than 1. Think about overfitting.",
+    fixed = TRUE
+  )
+  expect_s3_class(fit, "adaboost")
+
+  # unchecked, as before: 0 fits trees of weight 0
+  unchecked <- run(0, check_inputs = FALSE)
+  expect_s3_class(unchecked, "adaboost")
+  expect_true(all(vapply(unchecked, `[[`, numeric(1), "alpha") == 0))
 })
 
 test_that("a learner adaboost() cannot honor is refused, not ignored", {

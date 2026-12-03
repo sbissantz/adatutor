@@ -134,6 +134,8 @@ logo_cv.adaboost <- function(
 ) {
   check_dots_empty(...)
   check_ada_fit(x)
+  check_fit_n_iter(attr(x, "n_iter"))
+  check_fit_eta(attr(x, "eta"))
   # one recipe is a grid of one row, the fit's own; tune_logo_cv() would
   # check it the same way but report progress as a search
   grid <- normalize_grid(
@@ -254,6 +256,7 @@ logo_cv.xgboost <- function(
 ) {
   check_dots_empty(...)
   check_xgb_fit(x, "logo_cv()")
+  check_fit_n_iter(xgboost::xgb.get.num.boosted.rounds(x))
   folds <- read_folds(data, group, holdout)
   check_xgb_data(x, data, outcome)
   cross_validate(
