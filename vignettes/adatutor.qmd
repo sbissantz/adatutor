@@ -944,9 +944,10 @@ names(hypergrid)
 attr(hypergrid, "projects")
 ```
 
-`summary()` ranks the settings of one table. By default, it ranks the AUROC
-table by `lower`, adds that column after `sd`, and returns the five best
-settings. Its first row is the tutorial's choice:
+`summary()` ranks the settings of one table. `metric` picks the table and
+`sort_by` the columns to rank by; both are written out here, though the AUROC
+and `lower` are the defaults. `summary()` adds `lower` after `sd` and returns
+the five best settings. Its first row is the tutorial's choice:
 
 ```{r}
 #| label: hypergrid-summary
@@ -954,10 +955,10 @@ settings. Its first row is the tutorial's choice:
 summary(hypergrid, metric = "auroc", sort_by = "lower") |> round(3)
 ```
 
-Further arguments narrow or change the ranking. `depth` keeps the settings of
-some tree depths, `by` keeps the best setting of each value of one
-hyperparameter, and `n` sets how many rows to return. `metric` and `sort_by`
-pick the table and the columns to rank by:
+Further arguments narrow the ranking. `depth` keeps the settings of some tree
+depths, `by` keeps the best setting of each value of one hyperparameter, and `n`
+sets how many rows to return. Other values of `metric` and `sort_by` change the
+ranking:
 
 ```{r}
 #| label: hypergrid-narrow
