@@ -9,9 +9,9 @@
 #' @param metric The metric to show, one of the names [assess()] returns.
 #' @param sort_by The columns of the summary to sort by, or `NULL` to keep the
 #'   grid order. Rows go highest first on every column, and later columns
-#'   break ties in earlier ones. Rows that tie on all of them keep their grid
-#'   order. A row with `NA` in a column goes last among the rows that tie on
-#'   the earlier columns.
+#'   break ties in earlier ones. Values that agree to 12 decimal places tie.
+#'   Rows that tie on all of them keep their grid order. A row with `NA` in a
+#'   column goes last among the rows that tie on the earlier columns.
 #' @param ... Ignored.
 #'
 #' @return `print()` and `plot()` return `x` invisibly.
@@ -162,8 +162,13 @@ sort_summary <- function(out, sort_by) {
       call. = FALSE
     )
   }
+  # one fraction, such as an AUROC of 2/3, reached by different sums can
+  # differ in its last bits; rounded to 12 decimals, the two tie
+  keys <- lapply(
+    unname(as.list(out[sort_by])),
+    \(key) if (is.numeric(key)) round(key, 12) else key
+  )
   # a stable sort: rows that tie on every column keep their grid order
-  keys <- unname(as.list(out[sort_by]))
   sorted <- do.call(
     order,
     c(keys, decreasing = TRUE, na.last = TRUE, method = "radix")
