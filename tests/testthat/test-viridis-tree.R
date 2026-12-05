@@ -30,7 +30,10 @@ test_that("the ends of the scale go to the purest nodes", {
   # asserted first, so a tree without such a node cannot pass in silence
   expect_true(any(prob == 1))
   expect_true(all(sty$box[prob == 1] == ramp[100]))
-  expect_equal(sty$box[which.min(prob)], ramp[max(1, ceiling(min(prob) * 100))])
+  expect_equal(
+    sty$box[which.min(prob)],
+    ramp[max(1, ceiling(min(prob) * 100))]
+  )
 })
 
 test_that("the scale is absolute, not quantiles of the fitted values", {

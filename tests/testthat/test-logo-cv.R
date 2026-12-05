@@ -52,10 +52,10 @@ test_that("logo_cv() returns a setting x project x metric cube", {
 })
 
 test_that("as.data.frame() flattens the cube without losing a cell", {
-  grid <- expand.grid(n_iter = c(5, 10), eta = c(1, 0.5))
+  grd <- expand.grid(n_iter = c(5, 10), eta = c(1, 0.5))
   res <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -133,22 +133,22 @@ test_that("AdaBoost is scored on the margin, not on class labels", {
 })
 
 test_that("a grid is crossed with every fold", {
-  grid <- expand.grid(n_iter = c(5, 10), eta = c(1, 0.5))
+  grd <- expand.grid(n_iter = c(5, 10), eta = c(1, 0.5))
   res <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
   )
 
   n_metrics <- length(assess(c(1, 0), c(1, -1)))
-  n_folds <- length(unique(df_noholz$pid))
-  expect_equal(dim(res$estimates), c(nrow(grid), n_folds, n_metrics))
+  n_flds <- length(unique(df_noholz$pid))
+  expect_equal(dim(res$estimates), c(nrow(grd), n_flds, n_metrics))
 
   d <- as.data.frame(res)
   auroc <- d[d$metric == "auroc", ]
-  expect_equal(nrow(auroc), nrow(grid) * n_folds)
+  expect_equal(nrow(auroc), nrow(grd) * n_flds)
   # each setting appears on each fold exactly once
   expect_true(all(table(auroc$n_iter, auroc$eta, auroc$project) == 1))
 })
@@ -345,8 +345,8 @@ test_that("the other learners run and report NA for settings they lack", {
 })
 
 test_that("the other learners refit their own call on each fold", {
-  train <- df_noholz[df_noholz$pid != "eerp", ]
-  test <- df_noholz[df_noholz$pid == "eerp", ]
+  trn <- df_noholz[df_noholz$pid != "eerp", ]
+  tst <- df_noholz[df_noholz$pid == "eerp", ]
   in_eerp <- function(res) res$scores$score[res$scores$project == "eerp"]
 
   logit <- logo_cv(
@@ -355,8 +355,8 @@ test_that("the other learners refit their own call on each fold", {
     group = "pid",
     verbose = FALSE
   )
-  by_hand <- glm(fml, data = train, family = binomial) |>
-    predict(test, type = "response")
+  by_hand <- glm(fml, data = trn, family = binomial) |>
+    predict(tst, type = "response")
   expect_equal(in_eerp(logit), unname(by_hand))
 
   # a `.` formula must not reach the group column of the full data
@@ -379,15 +379,15 @@ test_that("a response expression is scored as the refit models it", {
   event <- I(replicate == "failure") ~
     power.o + effect_size.o + n.o + p_value.o
   failed <- df_noholz$replicate == "failure"
-  folds <- unique(df_noholz$pid)
+  flds <- unique(df_noholz$pid)
   # each fold's AUROC by its rank form and its accuracy at `threshold`
   score_by_hand <- function(refit, threshold) {
-    by_fold <- vapply(
-      folds,
-      function(fold) {
-        in_fold <- df_noholz$pid == fold
-        score <- refit(df_noholz[!in_fold, ], df_noholz[in_fold, ])
-        actual <- failed[in_fold]
+    by_fld <- vapply(
+      flds,
+      function(fld) {
+        in_fld <- df_noholz$pid == fld
+        score <- refit(df_noholz[!in_fld, ], df_noholz[in_fld, ])
+        actual <- failed[in_fld]
         pos <- score[actual]
         neg <- score[!actual]
         c(
@@ -397,41 +397,41 @@ test_that("a response expression is scored as the refit models it", {
       },
       numeric(2)
     )
-    unname(t(by_fold))
+    unname(t(by_fld))
   }
   read_estimates <- function(fit) {
     res <- logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE)
-    unname(res$estimates[1, folds, c("auroc", "acc")])
+    unname(res$estimates[1, flds, c("auroc", "acc")])
   }
 
   logit <- glm(event, data = df_noholz, family = binomial)
   expect_equal(
     read_estimates(logit),
     score_by_hand(
-      \(train, test) {
-        glm(event, data = train, family = binomial) |>
-          predict(test, type = "response")
+      \(trn, tst) {
+        glm(event, data = trn, family = binomial) |>
+          predict(tst, type = "response")
       },
       threshold = 0.5
     )
   )
   # bootstrap() resamples the stored scores, so they carry the response too
   stored <- logo_cv(logit, data = df_noholz, group = "pid", verbose = FALSE)
-  in_order <- unlist(lapply(folds, \(fold) which(df_noholz$pid == fold)))
+  in_order <- unlist(lapply(flds, \(fld) which(df_noholz$pid == fld)))
   expect_identical(as.logical(stored$scores$actual), failed[in_order])
 
   tree <- rpart::rpart(event, data = df_noholz, method = "class", maxdepth = 3)
   expect_equal(
     read_estimates(tree),
     score_by_hand(
-      \(train, test) {
+      \(trn, tst) {
         refit <- rpart::rpart(
           event,
-          data = train,
+          data = trn,
           method = "class",
           maxdepth = 3
         )
-        predict(refit, test, type = "prob")[, "TRUE"]
+        predict(refit, tst, type = "prob")[, "TRUE"]
       },
       threshold = 0.5
     )
@@ -448,16 +448,16 @@ test_that("a response expression is scored as the refit models it", {
   expect_equal(
     read_estimates(boosted),
     score_by_hand(
-      \(train, test) {
+      \(trn, tst) {
         rpart::rpart(
           event,
-          data = train,
+          data = trn,
           method = "class",
           maxdepth = 1,
           model = TRUE
         ) |>
           adaboost(n_iter = 5, eta = 1, verbose = FALSE) |>
-          predict(test, type = "margin", verbose = FALSE)
+          predict(tst, type = "margin", verbose = FALSE)
       },
       threshold = 0
     )
@@ -698,7 +698,7 @@ test_that("the methods behave", {
 # ---- print() and summary() ---------------------------------------------------
 
 # out of grid order on purpose, with an rpart control that print() must show
-cp_grid <- data.frame(
+cp_grd <- data.frame(
   depth = c(2, 1, 2),
   n_iter = c(5, 5, 3),
   eta = 1,
@@ -710,7 +710,7 @@ test_that("print() shows the projects once, then one row per setting", {
   local_reproducible_output(width = 200)
   res <- tune_logo_cv(
     fit_ada(),
-    cp_grid,
+    cp_grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -742,7 +742,7 @@ test_that("print() shows the projects once, then one row per setting", {
   # one row per setting, in grid order, every grid column first
   table <- read_printed_table(out)
   expect_named(table, c("depth", "n_iter", "eta", "cp", projects))
-  expect_equal(table[names(cp_grid)], cp_grid)
+  expect_equal(table[names(cp_grd)], cp_grd)
   expect_equal(
     as.matrix(table[projects]),
     round(res$estimates[, projects, "auroc"], 3),
@@ -751,8 +751,8 @@ test_that("print() shows the projects once, then one row per setting", {
   # three decimals in every estimate, so 0.62 shows as 0.620; counts such as
   # tp stay whole
   read_cells <- function(out) {
-    rows <- strsplit(trimws(read_printed_parts(out)$table[-1]), " +")
-    unlist(lapply(rows, \(row) tail(row, length(projects))))
+    rws <- strsplit(trimws(read_printed_parts(out)$table[-1]), " +")
+    unlist(lapply(rws, \(row) tail(row, length(projects))))
   }
   expect_true(all(grepl("^[01]\\.[0-9]{3}$", read_cells(out))))
   # also in a column whose values need only two
@@ -768,16 +768,16 @@ test_that("print() decides decimals by the metric's name, not its values", {
   local_reproducible_output(width = 200)
   res <- tune_logo_cv(
     fit_ada(),
-    cp_grid,
+    cp_grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
   )
-  n_folds <- length(unique(df_noholz$pid))
+  n_flds <- length(unique(df_noholz$pid))
   read_cells <- function(metric) {
     out <- capture.output(print(res, metric = metric))
-    rows <- strsplit(trimws(read_printed_parts(out)$table[-1]), " +")
-    unlist(lapply(rows, \(row) tail(row, n_folds)))
+    rws <- strsplit(trimws(read_printed_parts(out)$table[-1]), " +")
+    unlist(lapply(rws, \(row) tail(row, n_flds)))
   }
   # a rate whose cells are all 0 or 1 still shows three decimals
   res$estimates[,, "sens"] <- rep(
@@ -843,13 +843,13 @@ test_that("print() gives each held-out project its own n and base rate", {
   expect_equal(strsplit(trimws(block[1]), " +")[[1]], holdout)
   expect_equal(
     strsplit(block[2], " +")[[1]],
-    c("n", vapply(in_project, \(rows) as.character(sum(rows)), ""))
+    c("n", vapply(in_project, \(rws) as.character(sum(rws)), ""))
   )
   expect_equal(
     strsplit(sub("^base rate +", "", block[3]), " +")[[1]],
     vapply(
       in_project,
-      \(rows) sprintf("%.2f", mean(df_noholz$replicate[rows] == "success")),
+      \(rws) sprintf("%.2f", mean(df_noholz$replicate[rws] == "success")),
       ""
     )
   )
@@ -1015,8 +1015,8 @@ test_that("print() shows each project's interval of the printed metric", {
 
   # a negative bound widens only its own project's column
   block <- read_block("mcc")
-  lower <- unlist(block["lower", ])
-  expect_true(any(startsWith(lower, "-")) && !all(startsWith(lower, "-")))
+  lwr <- unlist(block["lower", ])
+  expect_true(any(startsWith(lwr, "-")) && !all(startsWith(lwr, "-")))
   widths <- pmax(
     nchar(names(block)),
     vapply(block, \(cells) max(nchar(cells)), integer(1))
@@ -1058,12 +1058,12 @@ test_that("print() shows each project's interval of the printed metric", {
 test_that("print() shows a given-up project's dropped draws in full", {
   local_reproducible_output(width = 200)
   # ml3 without its successes: every resample has one class
-  one_class <- df_noholz[
+  one_cls <- df_noholz[
     !(df_noholz$pid == "ml3" & df_noholz$replicate == "success"),
   ]
   h <- rpart::rpart(
     fml,
-    data = one_class,
+    data = one_cls,
     method = "class",
     model = TRUE,
     maxdepth = 1
@@ -1071,7 +1071,7 @@ test_that("print() shows a given-up project's dropped draws in full", {
   fit <- adaboost(h, n_iter = 5, eta = 1, verbose = FALSE)
   res <- logo_cv(
     fit,
-    data = one_class,
+    data = one_cls,
     group = "pid",
     holdout = c("ml3", "ssrp"),
     verbose = FALSE
@@ -1179,10 +1179,10 @@ test_that("print() adds the intervals only when bootstrap() attached them", {
 
 test_that("summary() gives each setting's statistics across the projects", {
   # the caller's row names must not reach the summary
-  grid <- cp_grid[c(3, 1, 2), ]
+  grd <- cp_grd[c(3, 1, 2), ]
   res <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -1195,7 +1195,7 @@ test_that("summary() gives each setting's statistics across the projects", {
     c("depth", "n_iter", "eta", "cp", "mean", "sd", "lower", "min", "max")
   )
   expect_equal(rownames(s), c("1", "2", "3"))
-  expect_equal(s[names(grid)], grid, ignore_attr = TRUE)
+  expect_equal(s[names(grd)], grd, ignore_attr = TRUE)
 
   auroc <- res$estimates[,, "auroc"]
   expect_identical(s$mean, unname(rowMeans(auroc)))
@@ -1220,10 +1220,10 @@ test_that("summary() reproduces hypergrid's mean, sd, min and max exactly", {
   # the three settings of test-hypergrid.R
   settings <- hypergrid$auroc[c("depth", "n_iter", "eta")]
   set.seed(2026)
-  rows <- sample(which(settings$n_iter <= 100), 3)
+  rws <- sample(which(settings$n_iter <= 100), 3)
   res <- tune_logo_cv(
     recipe,
-    settings[rows, ],
+    settings[rws, ],
     data = tune,
     group = "pid",
     verbose = FALSE
@@ -1234,7 +1234,7 @@ test_that("summary() reproduces hypergrid's mean, sd, min and max exactly", {
     for (stat in c("mean", "sd", "min", "max")) {
       expect_identical(
         s[[stat]],
-        hypergrid[[metric]][[stat]][rows],
+        hypergrid[[metric]][[stat]][rws],
         label = paste(metric, stat)
       )
     }
@@ -1516,11 +1516,11 @@ test_that("rows that differ only in n_iter score as refits would", {
   }
 
   # and a refit by hand, scored by predict(), gives the same margins exactly
-  train <- df_noholz[df_noholz$pid != "ml1", ]
-  test <- df_noholz[df_noholz$pid == "ml1", ]
-  by_hand <- rpart::rpart(fml, data = train, maxdepth = 1, model = TRUE) |>
+  trn <- df_noholz[df_noholz$pid != "ml1", ]
+  tst <- df_noholz[df_noholz$pid == "ml1", ]
+  by_hand <- rpart::rpart(fml, data = trn, maxdepth = 1, model = TRUE) |>
     adaboost(n_iter = 5, eta = 1, verbose = FALSE) |>
-    predict(test, type = "margin", verbose = FALSE)
+    predict(tst, type = "margin", verbose = FALSE)
   expect_identical(
     grouped$scores$score[
       grouped$scores$setting == 1 & grouped$scores$project == "ml1"
@@ -1532,7 +1532,7 @@ test_that("rows that differ only in n_iter score as refits would", {
 test_that("rows group by every setting but n_iter, whatever their order", {
   # interleaved rows and an rpart control: each row must still get its own
   # depth, rate and cp
-  grid <- data.frame(
+  grd <- data.frame(
     depth = c(1, 2, 1, 2, 1),
     n_iter = c(6, 3, 3, 6, 4),
     eta = 1,
@@ -1540,15 +1540,15 @@ test_that("rows group by every setting but n_iter, whatever their order", {
   )
   res <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
   )
-  for (i in seq_len(nrow(grid))) {
+  for (i in seq_len(nrow(grd))) {
     alone <- tune_logo_cv(
       fit_ada(),
-      grid[i, ],
+      grd[i, ],
       data = df_noholz,
       group = "pid",
       verbose = FALSE
@@ -1558,17 +1558,17 @@ test_that("rows group by every setting but n_iter, whatever their order", {
 })
 
 test_that("cores = 2 gives what one core gives", {
-  grid <- expand.grid(depth = 1:2, n_iter = c(3, 6), eta = c(1, 0.5))
+  grd <- expand.grid(depth = 1:2, n_iter = c(3, 6), eta = c(1, 0.5))
   one <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
   )
   two <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     cores = 2,
@@ -1578,7 +1578,7 @@ test_that("cores = 2 gives what one core gives", {
 
   nested_one <- tune_logo_cv(
     fit_ada(),
-    grid[1:2, ],
+    grd[1:2, ],
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -1586,7 +1586,7 @@ test_that("cores = 2 gives what one core gives", {
   )
   nested_two <- tune_logo_cv(
     fit_ada(),
-    grid[1:2, ],
+    grd[1:2, ],
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -1599,11 +1599,11 @@ test_that("cores = 2 gives what one core gives", {
 test_that("on Windows, cores = 2 runs a socket cluster and gives what one core gives", {
   skip_if(isTRUE(count_cores() < 2L))
   local_mocked_bindings(read_os_type = function() "windows")
-  grid <- expand.grid(depth = 1:2, n_iter = c(3, 6))
+  grd <- expand.grid(depth = 1:2, n_iter = c(3, 6))
   expect_no_message(
     on_windows <- tune_logo_cv(
       fit_ada(),
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = 2,
@@ -1614,7 +1614,7 @@ test_that("on Windows, cores = 2 runs a socket cluster and gives what one core g
     on_windows,
     tune_logo_cv(
       fit_ada(),
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       verbose = FALSE
@@ -1625,7 +1625,7 @@ test_that("on Windows, cores = 2 runs a socket cluster and gives what one core g
   run_nested <- function(cores) {
     tune_logo_cv(
       fit_ada(),
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       holdout = c("eerp", "ml3"),
@@ -1889,7 +1889,7 @@ test_that("a fit's own bad n_iter is named as the fit's, not a grid column", {
   fit_unchecked <- function(n_iter) {
     adaboost(h, n_iter = n_iter, eta = 1, verbose = FALSE, check_inputs = FALSE)
   }
-  run_both <- function(fit, grid) {
+  run_both <- function(fit, grd) {
     list(
       tryCatch(
         logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE),
@@ -1898,7 +1898,7 @@ test_that("a fit's own bad n_iter is named as the fit's, not a grid column", {
       tryCatch(
         tune_logo_cv(
           fit,
-          grid,
+          grd,
           data = df_noholz,
           group = "pid",
           verbose = FALSE
@@ -1939,14 +1939,14 @@ test_that("a fit's own bad n_iter is named as the fit's, not a grid column", {
     ),
     "logo_cv"
   )
-  grid_errors <- list(
+  grd_errors <- list(
     "2.5" = paste0(
       "grid column `n_iter` must be whole numbers, since boosting runs ",
       "whole rounds only. Round the column first."
     ),
     "0" = "grid column `n_iter` must be numbers of 1 or more."
   )
-  for (bad in names(grid_errors)) {
+  for (bad in names(grd_errors)) {
     error <- tryCatch(
       tune_logo_cv(
         fit,
@@ -1957,7 +1957,7 @@ test_that("a fit's own bad n_iter is named as the fit's, not a grid column", {
       ),
       error = conditionMessage
     )
-    expect_identical(error, grid_errors[[bad]])
+    expect_identical(error, grd_errors[[bad]])
   }
 })
 
@@ -1965,11 +1965,11 @@ test_that("a grid eta that is not above 0 is an error, not a score", {
   # 0 scored every row 0 and -1 voted against each tree; the rest stopped
   # with raw base R errors at the first refit
   fit <- fit_ada(n_iter = 3)
-  tune <- function(grid, nested = FALSE) {
+  tune <- function(grd, nested = FALSE) {
     tryCatch(
       tune_logo_cv(
         fit,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         nested = nested,
@@ -2015,7 +2015,7 @@ test_that("a fit's own bad eta is named as the fit's, not a grid column", {
   fit_unchecked <- function(eta) {
     adaboost(h, n_iter = 3, eta = eta, verbose = FALSE, check_inputs = FALSE)
   }
-  run_both <- function(fit, grid) {
+  run_both <- function(fit, grd) {
     list(
       tryCatch(
         logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE),
@@ -2024,7 +2024,7 @@ test_that("a fit's own bad eta is named as the fit's, not a grid column", {
       tryCatch(
         tune_logo_cv(
           fit,
-          grid,
+          grd,
           data = df_noholz,
           group = "pid",
           verbose = FALSE
@@ -2096,13 +2096,13 @@ test_that("cores above what the computer has are lowered, with a message", {
 
 test_that("a tuner runs on the lowered cores", {
   fit <- fit_ada()
-  grid <- data.frame(n_iter = 2:3)
+  grd <- data.frame(n_iter = 2:3)
   # one core, so no worker starts on any system
   local_mocked_bindings(count_cores = function() 1L)
   expect_message(
     lowered <- tune_logo_cv(
       fit,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = 8,
@@ -2113,7 +2113,7 @@ test_that("a tuner runs on the lowered cores", {
   )
   one <- tune_logo_cv(
     fit,
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -2141,7 +2141,7 @@ test_that("each tuner hands the lowered cores to run_tasks()", {
   # run_tasks() receives shows that the tuner passes the lowered one on
   fit <- fit_ada()
   tree <- rpart::rpart(fml, data = df_noholz, method = "class")
-  grid <- data.frame(n_iter = c(3, 6))
+  grd <- data.frame(n_iter = c(3, 6))
   notice <- "Specified `cores = 8`, but this computer has only 2 cores. The run continues with `cores = 2`."
 
   # one call for the whole search
@@ -2149,7 +2149,7 @@ test_that("each tuner hands the lowered cores to run_tasks()", {
     ada_cores <- read_task_cores(
       tune_logo_cv(
         fit,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         cores = 8,
@@ -2167,7 +2167,7 @@ test_that("each tuner hands the lowered cores to run_tasks()", {
     nested_cores <- read_task_cores(
       tune_logo_cv(
         fit,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         holdout = c("eerp", "ml3"),
@@ -2204,7 +2204,7 @@ test_that("each tuner hands the lowered cores to run_tasks()", {
     asked_cores <- read_task_cores(
       tune_logo_cv(
         fit,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         cores = 2,
@@ -2250,22 +2250,22 @@ test_that("progress counts the fits, which serve several settings", {
     )
   )
   # rows that differ only in n_iter share one fit per fold
-  n_folds <- length(unique(df_noholz$pid))
+  n_flds <- length(unique(df_noholz$pid))
   expect_identical(
     read_lines(err)[1],
-    sprintf("Start the search: 2 settings, %d folds, %d fits", n_folds, n_folds)
+    sprintf("Start the search: 2 settings, %d folds, %d fits", n_flds, n_flds)
   )
-  expect_identical(steps, n_folds)
+  expect_identical(steps, n_flds)
 })
 
 # ---- nested LOGO-CV --------------------------------------------------------
 
-small_grid <- expand.grid(depth = 1:2, n_iter = c(5, 10), eta = 1)
+small_grd <- expand.grid(depth = 1:2, n_iter = c(5, 10), eta = 1)
 
 test_that("nested tune_logo_cv() reports the setting each outer fold chose", {
   res <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2283,7 +2283,7 @@ test_that("nested tune_logo_cv() reports the setting each outer fold chose", {
   projects <- unique(df_noholz$pid)
   expect_equal(nrow(res$selected), length(projects))
   expect_setequal(res$selected$project, projects)
-  expect_true(all(res$selected$setting %in% seq_len(nrow(small_grid))))
+  expect_true(all(res$selected$setting %in% seq_len(nrow(small_grd))))
 
   # the outer estimates carry the selected setting, not the grid position
   d <- as.data.frame(res)
@@ -2313,7 +2313,7 @@ test_that("the inner search never sees the held-out project", {
   # occurs.
   res <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2321,15 +2321,15 @@ test_that("the inner search never sees the held-out project", {
   )
 
   for (p in res$selected$project) {
-    train <- df_noholz[df_noholz$pid != p, ]
-    inner <- tune_logo_cv(
+    trn <- df_noholz[df_noholz$pid != p, ]
+    inr <- tune_logo_cv(
       fit_ada(),
-      small_grid,
-      data = train,
+      small_grd,
+      data = trn,
       group = "pid",
       verbose = FALSE
     )
-    s <- summary(inner, metric = "auroc", sort_by = "lower")
+    s <- summary(inr, metric = "auroc", sort_by = "lower")
     expect_equal(
       res$selected$setting[res$selected$project == p],
       as.integer(rownames(s)[1])
@@ -2339,43 +2339,43 @@ test_that("the inner search never sees the held-out project", {
 
 # for each outer fold of a nested result, the row summary() puts first in a
 # search on the other groups, by hand, with its row number as `setting`
-pick_by_hand <- function(res, fit, grid, data) {
-  rows <- lapply(res$selected$project, function(p) {
-    inner <- tune_logo_cv(
+pick_by_hand <- function(res, fit, grd, data) {
+  rws <- lapply(res$selected$project, function(p) {
+    inr <- tune_logo_cv(
       fit,
-      grid,
+      grd,
       data = data[data$pid != p, ],
       group = "pid",
       verbose = FALSE
     )
-    first <- summary(inner, metric = res$metric, sort_by = res$sort_by)[1, ]
+    first <- summary(inr, metric = res$metric, sort_by = res$sort_by)[1, ]
     cbind(setting = as.integer(rownames(first)), first)
   })
-  do.call(rbind, rows)
+  do.call(rbind, rws)
 }
 
 test_that("each outer fold picks summary()'s first row for any sort_by", {
   fit <- fit_ada()
-  for (sort_by in list("lower", c("min", "lower"), "max")) {
+  for (srt_by in list("lower", c("min", "lower"), "max")) {
     res <- tune_logo_cv(
       fit,
-      small_grid,
+      small_grd,
       data = df_noholz,
       group = "pid",
       nested = TRUE,
       metric = "bacc",
-      sort_by = sort_by,
+      sort_by = srt_by,
       verbose = FALSE
     )
-    by_hand <- pick_by_hand(res, fit, small_grid, df_noholz)
-    label <- paste(sort_by, collapse = ", ")
-    expect_identical(res$sort_by, sort_by)
+    by_hand <- pick_by_hand(res, fit, small_grd, df_noholz)
+    label <- paste(srt_by, collapse = ", ")
+    expect_identical(res$sort_by, srt_by)
     expect_identical(res$metric, "bacc")
     expect_identical(res$selected$setting, by_hand$setting, label = label)
-    # the winner's value of the first statistic in `sort_by`
+    # the winner's value of the first statistic in `srt_by`
     expect_identical(
       res$selected$inner_value,
-      by_hand[[sort_by[1]]],
+      by_hand[[srt_by[1]]],
       label = label
     )
   }
@@ -2387,7 +2387,7 @@ test_that("sort_by = \"mean\" picks as the nested search did before sort_by", {
   fit <- fit_ada()
   res <- tune_logo_cv(
     fit,
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2395,32 +2395,32 @@ test_that("sort_by = \"mean\" picks as the nested search did before sort_by", {
     verbose = FALSE
   )
   for (p in res$selected$project) {
-    inner <- tune_logo_cv(
+    inr <- tune_logo_cv(
       fit,
-      small_grid,
+      small_grd,
       data = df_noholz[df_noholz$pid != p, ],
       group = "pid",
       verbose = FALSE
     )
-    means <- rowMeans(inner$estimates[,, "auroc", drop = FALSE], na.rm = TRUE)
+    means <- rowMeans(inr$estimates[,, "auroc", drop = FALSE], na.rm = TRUE)
     chosen <- res$selected[res$selected$project == p, ]
     expect_identical(chosen$setting, unname(which.max(means)), label = p)
     expect_identical(chosen$inner_value, max(means), label = p)
   }
   # on this grid, the mean and the mean minus SD disagree on some fold
-  by_lower <- tune_logo_cv(
+  by_lwr <- tune_logo_cv(
     fit,
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
     verbose = FALSE
   )
-  expect_false(identical(by_lower$selected$setting, res$selected$setting))
+  expect_false(identical(by_lwr$selected$setting, res$selected$setting))
 })
 
 test_that("a setting with an NA statistic cannot be picked", {
-  inner <- tune_logo_cv(
+  inr <- tune_logo_cv(
     fit_ada(),
     data.frame(n_iter = 1:3),
     data = df_noholz,
@@ -2429,25 +2429,25 @@ test_that("a setting with an NA statistic cannot be picked", {
   )
   # planted: row 1 has the best projects but lacks one, so its statistics are
   # NA, as in summary(); the old rule, rowMeans(na.rm = TRUE), would pick it
-  inner$estimates[,, "auroc"] <- rbind(
+  inr$estimates[,, "auroc"] <- rbind(
     c(0.9, 0.9, NA, 0.9, 0.9, 0.9),
     c(0.6, 0.6, 0.6, 0.6, 0.6, 0.6),
     c(0.8, 0.7, 0.6, 0.7, 0.8, 0.7)
   )
-  expect_true(all(is.na(summary(inner)[1, c("mean", "lower")])))
-  for (sort_by in list("mean", "lower", c("min", "lower"))) {
-    pick <- pick_setting(inner, "auroc", sort_by, fold = "x")
+  expect_true(all(is.na(summary(inr)[1, c("mean", "lower")])))
+  for (srt_by in list("mean", "lower", c("min", "lower"))) {
+    pick <- pick_setting(inr, "auroc", srt_by, fold = "x")
     expect_identical(pick$setting, 3L)
     expect_identical(
       pick$value,
-      summary(inner, sort_by = sort_by)[[sort_by[1]]][1]
+      summary(inr, sort_by = srt_by)[[srt_by[1]]][1]
     )
   }
 
   # no setting with a value: an error, not a pick
-  inner$estimates[, 2, "auroc"] <- NA
+  inr$estimates[, 2, "auroc"] <- NA
   expect_error(
-    pick_setting(inner, "auroc", "lower", fold = "ssrp"),
+    pick_setting(inr, "auroc", "lower", fold = "ssrp"),
     paste0(
       "No setting can be picked in the inner search without `ssrp`: every ",
       "setting's `lower` of `auroc` is NA"
@@ -2459,7 +2459,7 @@ test_that("a setting with an NA statistic cannot be picked", {
   expect_error(
     tune_logo_cv(
       fit_ada(),
-      small_grid,
+      small_grd,
       data = df_noholz,
       group = "pid",
       nested = TRUE,
@@ -2478,7 +2478,7 @@ test_that("a nested search with a holdout selects on the other groups", {
   tune <- altmext[altmext$pid != "holz", ]
   res <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = tune,
     group = "pid",
     holdout = "ml2",
@@ -2490,14 +2490,14 @@ test_that("a nested search with a holdout selects on the other groups", {
   expect_equal(attr(res, "holdout"), "ml2")
 
   # the inner search ran on all five other projects
-  inner <- tune_logo_cv(
+  inr <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = tune[tune$pid != "ml2", ],
     group = "pid",
     verbose = FALSE
   )
-  s <- summary(inner, metric = "auroc", sort_by = "lower")
+  s <- summary(inr, metric = "auroc", sort_by = "lower")
   expect_equal(res$selected$setting, as.integer(rownames(s)[1]))
 })
 
@@ -2545,11 +2545,11 @@ test_that("nesting removes the optimism of scoring the winner on its own folds",
   # settings, 0.054 at 27 and 0.093 at 48. The larger grids cost 38 s and
   # 127 s there, which is not worth it for a sign test -- the magnitude
   # belongs in the vignette.
-  grid <- expand.grid(depth = 1:3, n_iter = c(10, 30), eta = c(1, 0.1))
+  grd <- expand.grid(depth = 1:3, n_iter = c(10, 30), eta = c(1, 0.1))
 
   plain <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -2561,7 +2561,7 @@ test_that("nesting removes the optimism of scoring the winner on its own folds",
   # above are for this rule
   nst <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2574,14 +2574,14 @@ test_that("nesting removes the optimism of scoring the winner on its own folds",
   expect_gt(naive - nested, 0.01)
 
   # the winner of the full-grid search is not what the inner searches choose
-  best <- as.integer(rownames(s)[which.max(s$mean)])
+  bst <- as.integer(rownames(s)[which.max(s$mean)])
   expect_gt(length(unique(nst$selected$setting)), 1L)
 })
 
 test_that("the metric decides what the inner search ranks by", {
   by_auroc <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2590,7 +2590,7 @@ test_that("the metric decides what the inner search ranks by", {
   )
   by_bacc <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2608,7 +2608,7 @@ test_that("the metric decides what the inner search ranks by", {
   expect_error(
     tune_logo_cv(
       fit_ada(),
-      small_grid,
+      small_grd,
       data = df_noholz,
       group = "pid",
       nested = TRUE,
@@ -2623,13 +2623,13 @@ test_that("the metric decides what the inner search ranks by", {
 # bad `metric` and `sort_by` stop a nested search before any fit; `...`
 # carries `outcome` for an XGBoost fit. Call it where cross_validate() is
 # mocked to stop.
-expect_checked_before_fit <- function(fit, grid, ...) {
+expect_checked_before_fit <- function(fit, grd, ...) {
   metric_message <- paste0(
     "`metric` must be one of the metrics assess() returns: ",
     paste(list_metrics(), collapse = ", "),
     "."
   )
-  sort_by_message <- paste0(
+  srt_by_message <- paste0(
     "`sort_by` must name one or more of the summary statistics, each once: ",
     "mean, sd, lower, min, max."
   )
@@ -2637,7 +2637,7 @@ expect_checked_before_fit <- function(fit, grid, ...) {
     tryCatch(
       tune_logo_cv(
         fit,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         ...,
@@ -2654,7 +2654,7 @@ expect_checked_before_fit <- function(fit, grid, ...) {
     )
   }
   # `depth` is a column of summary(), but not a statistic
-  bad_sort_by <- list(
+  bad_srt_by <- list(
     "depth",
     "median",
     c("mean", "mean"),
@@ -2663,10 +2663,10 @@ expect_checked_before_fit <- function(fit, grid, ...) {
     1,
     NULL
   )
-  for (bad in bad_sort_by) {
+  for (bad in bad_srt_by) {
     expect_identical(
       run(nested = TRUE, sort_by = bad, ...),
-      sort_by_message,
+      srt_by_message,
       label = deparse1(bad)
     )
   }
@@ -2681,7 +2681,7 @@ test_that("bad `metric` and `sort_by` stop an AdaBoost search before any fit", {
   fit <- fit_ada()
   # a fit would reach cross_validate() first
   local_mocked_bindings(cross_validate = function(...) stop("a fit started"))
-  expect_checked_before_fit(fit, small_grid)
+  expect_checked_before_fit(fit, small_grd)
 })
 
 test_that("nested tune_logo_cv() rejects input it cannot honor", {
@@ -2700,7 +2700,7 @@ test_that("nested tune_logo_cv() rejects input it cannot honor", {
   expect_error(
     tune_logo_cv(
       fit,
-      small_grid,
+      small_grd,
       data = df_noholz[df_noholz$pid %in% c("ml1", "ml3"), ],
       group = "pid",
       nested = TRUE,
@@ -2711,7 +2711,7 @@ test_that("nested tune_logo_cv() rejects input it cannot honor", {
   expect_error(
     tune_logo_cv(
       fit,
-      small_grid,
+      small_grd,
       data = df_noholz,
       group = "pid",
       nested = TRUE,
@@ -2725,13 +2725,13 @@ test_that("nested tune_logo_cv() rejects input it cannot honor", {
 
 # the message tune_logo_cv() stops with for each value of `nested` that is
 # neither TRUE nor FALSE
-read_nested_errors <- function(fit, grid, ...) {
+read_nested_errors <- function(fit, grd, ...) {
   read_error <- function(nested) {
     tryCatch(
       {
         tune_logo_cv(
           fit,
-          grid,
+          grd,
           data = df_noholz,
           group = "pid",
           nested = nested,
@@ -2749,16 +2749,16 @@ read_nested_errors <- function(fit, grid, ...) {
 
 test_that("an adaboost fit's `nested` must be TRUE or FALSE", {
   fit <- fit_ada()
-  grid <- data.frame(n_iter = c(3, 5))
+  grd <- data.frame(n_iter = c(3, 5))
   expect_identical(
-    read_nested_errors(fit, grid),
+    read_nested_errors(fit, grd),
     rep("`nested` must be `TRUE` or `FALSE`.", 6L)
   )
 
   # TRUE and FALSE work as before
   plain <- tune_logo_cv(
     fit,
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -2766,7 +2766,7 @@ test_that("an adaboost fit's `nested` must be TRUE or FALSE", {
   expect_identical(
     tune_logo_cv(
       fit,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       nested = FALSE,
@@ -2777,7 +2777,7 @@ test_that("an adaboost fit's `nested` must be TRUE or FALSE", {
   expect_false(plain$nested)
   nested <- tune_logo_cv(
     fit,
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2790,7 +2790,7 @@ test_that("an adaboost fit's `nested` must be TRUE or FALSE", {
 test_that("print() surfaces the selection instability", {
   res <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -2830,7 +2830,7 @@ test_that("print() surfaces the selection instability", {
 test_that("a nested header names the metric shown and the one selected by", {
   res <- tune_logo_cv(
     fit_ada(),
-    small_grid,
+    small_grd,
     data = df_noholz,
     group = "pid",
     holdout = c("ssrp", "ml1"),
@@ -3017,21 +3017,21 @@ test_that("the tree tuner equals one logo_cv() per depth, on every metric", {
 test_that("the tutorial's tree code picks depth 4 by the highest lower", {
   data(altmext)
   df <- altmext
-  pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
-  out_nme <- "replicate"
-  voi_nms <- c(pred_nms, out_nme)
+  x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+  y_nm <- "replicate"
+  voi_nms <- c(x_nms, y_nm)
   df_noholz <- df[df$pid != "holz", ]
 
-  tree_hgrid <- data.frame(depth = 1:4)
+  tree_grd <- data.frame(depth = 1:4)
   tree_tune <- rpart::rpart(
     replicate ~ .,
     data = df_noholz[, voi_nms],
     method = "class"
   ) |>
-    tune_logo_cv(tree_hgrid, data = df_noholz, group = "pid", verbose = FALSE)
-  tree_best <- summary(tree_tune, "auroc", sort_by = "lower")[1, ]
+    tune_logo_cv(tree_grd, data = df_noholz, group = "pid", verbose = FALSE)
+  tree_bst <- summary(tree_tune, "auroc", sort_by = "lower")[1, ]
 
-  expect_equal(tree_best$depth, 4)
+  expect_equal(tree_bst$depth, 4)
   # depth 4 wins outright; depths 1 and 2 tie exactly and keep grid order
   ranked <- summary(tree_tune, "auroc", sort_by = "lower")
   expect_equal(rownames(ranked), c("4", "3", "1", "2"))
@@ -3045,8 +3045,8 @@ test_that("the tutorial's tree code picks depth 4 by the highest lower", {
 test_that("on Windows, the tutorial's AdaBoost recipe gives what one core gives", {
   local_mocked_bindings(read_os_type = function() "windows")
   data(altmext)
-  pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
-  voi_nms <- c(pred_nms, "replicate")
+  x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+  voi_nms <- c(x_nms, "replicate")
   df_noholz <- altmext[altmext$pid != "holz", ]
   ada_fit <- rpart::rpart(
     replicate ~ .,
@@ -3057,11 +3057,11 @@ test_that("on Windows, the tutorial's AdaBoost recipe gives what one core gives"
     model = TRUE
   ) |>
     adaboost(n_iter = 5, eta = 1, verbose = FALSE)
-  grid <- expand.grid(depth = 1:2, n_iter = c(3, 5), eta = c(1, 0.5))
+  grd <- expand.grid(depth = 1:2, n_iter = c(3, 5), eta = c(1, 0.5))
   run <- function(cores, ...) {
     tune_logo_cv(
       ada_fit,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = cores,
@@ -3106,20 +3106,20 @@ test_that("on Windows, an AdaBoost recipe needs nothing of its tree's call", {
       model = TRUE
     )
   )
-  grid <- data.frame(n_iter = c(2, 4))
+  grd <- data.frame(n_iter = c(2, 4))
   for (stump in stumps) {
     fit <- adaboost(stump, n_iter = 4, eta = 1, verbose = FALSE)
     expect_identical(list_globals(fit, df_noholz), list())
     expect_identical(
       tune_logo_cv(
         fit,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         cores = 2,
         verbose = FALSE
       ),
-      tune_logo_cv(fit, grid, data = df_noholz, group = "pid", verbose = FALSE)
+      tune_logo_cv(fit, grd, data = df_noholz, group = "pid", verbose = FALSE)
     )
   }
 })
@@ -3136,17 +3136,17 @@ test_that("on Windows, a tree fitted with bare rpart() gives what one core gives
   environment(formula) <- globalenv()
   tree <- rpart(formula, data = df_noholz, method = "class")
   expect_identical(list_globals(tree, df_noholz), list())
-  grid <- data.frame(depth = 1:2)
+  grd <- data.frame(depth = 1:2)
   expect_identical(
     tune_logo_cv(
       tree,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = 2,
       verbose = FALSE
     ),
-    tune_logo_cv(tree, grid, data = df_noholz, group = "pid", verbose = FALSE)
+    tune_logo_cv(tree, grd, data = df_noholz, group = "pid", verbose = FALSE)
   )
 })
 
@@ -3155,12 +3155,12 @@ test_that("on Windows, the tutorial's XGBoost fit gives what one core gives", {
   local_mocked_bindings(read_os_type = function() "windows")
   divert_worker_traces()
   data(altmext)
-  pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
-  out_nme <- "replicate"
+  x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+  y_nm <- "replicate"
   df_noholz <- altmext[altmext$pid != "holz", ]
   xgb_fit <- xgboost::xgboost(
-    x = df_noholz[, pred_nms],
-    y = df_noholz[, out_nme],
+    x = df_noholz[, x_nms],
+    y = df_noholz[, y_nm],
     nthreads = 1
   )
   run <- function(cores, ...) {
@@ -3169,7 +3169,7 @@ test_that("on Windows, the tutorial's XGBoost fit gives what one core gives", {
       expand.grid(depth = 1:2, n_iter = c(2, 4)),
       data = df_noholz,
       group = "pid",
-      outcome = out_nme,
+      outcome = y_nm,
       cores = cores,
       ...,
       verbose = FALSE
@@ -3214,13 +3214,13 @@ test_that("on Windows, the vignette's tree and forest give what one core gives",
   rf_fit <- muffle_partial_matching(
     randomForest::randomForest(replicate ~ ., data = df[, voi_nms])
   )
-  rf_hgrid <- expand.grid(mtry = 1:2, nodesize = c(1, 10))
+  rf_grd <- expand.grid(mtry = 1:2, nodesize = c(1, 10))
   run_forest <- function(cores) {
     set.seed(112)
     muffle_partial_matching(
       tune_logo_cv(
         rf_fit,
-        rf_hgrid,
+        rf_grd,
         data = df,
         group = "pid",
         cores = cores,
@@ -3287,17 +3287,17 @@ test_that("on Windows, the session's plain values reach the workers", {
       best = data.frame(depth = 3)
     )
   )
-  grid <- data.frame(depth = 2:3)
+  grd <- data.frame(depth = 2:3)
   expect_identical(
     tune_logo_cv(
       tree,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = 2,
       verbose = FALSE
     ),
-    tune_logo_cv(tree, grid, data = df_noholz, group = "pid", verbose = FALSE)
+    tune_logo_cv(tree, grd, data = df_noholz, group = "pid", verbose = FALSE)
   )
 
   # do.call() puts rpart() itself in the call, which a worker has as well
@@ -3308,13 +3308,13 @@ test_that("on Windows, the session's plain values reach the workers", {
   expect_identical(
     tune_logo_cv(
       tree,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = 2,
       verbose = FALSE
     ),
-    tune_logo_cv(tree, grid, data = df_noholz, group = "pid", verbose = FALSE)
+    tune_logo_cv(tree, grd, data = df_noholz, group = "pid", verbose = FALSE)
   )
 })
 
@@ -3331,19 +3331,19 @@ test_that("on Windows, an argument left out where the fit was made needs nothing
   }
   # and handed on, missing, from an outer frame
   make_outer <- function(p) make_tree(p)
-  grid <- data.frame(depth = 1:2)
+  grd <- data.frame(depth = 1:2)
   for (tree in list(make_tree(), make_outer())) {
     expect_identical(list_globals(tree, df_noholz), list())
     expect_identical(
       tune_logo_cv(
         tree,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         cores = 2,
         verbose = FALSE
       ),
-      tune_logo_cv(tree, grid, data = df_noholz, group = "pid", verbose = FALSE)
+      tune_logo_cv(tree, grd, data = df_noholz, group = "pid", verbose = FALSE)
     )
   }
 })
@@ -3390,11 +3390,11 @@ test_that("on Windows, a fit that uses code of the session stops before any work
     ),
     add = TRUE
   )
-  grid <- data.frame(depth = 1:2)
+  grd <- data.frame(depth = 1:2)
   tune <- function(fit) {
     tune_logo_cv(
       fit,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = 2,
@@ -3581,10 +3581,10 @@ test_that("on Windows, a fit that uses code of the session stops before any work
   tools <- attach(NULL, name = "package:adatutor_tools", warn.conflicts = FALSE)
   on.exit(detach("package:adatutor_tools"), add = TRUE)
   assign("n_cap", 150, envir = tools)
-  make_capped <- function(rows) {
+  make_capped <- function(rws) {
     rpart::rpart(
       replicate ~ power.o + I(pmin(n.o, n_cap)),
-      data = rows,
+      data = rws,
       method = "class"
     )
   }
@@ -3617,10 +3617,10 @@ test_that("on Windows, a fit that uses code of the session stops before any work
   )
   # a fit made by code inside a package, whose namespace a worker may load
   # from elsewhere or not at all
-  make_splined <- function(rows) {
+  make_splined <- function(rws) {
     rpart::rpart(
       replicate ~ power.o + ns(n.o, df = 2),
-      data = rows,
+      data = rws,
       method = "class"
     )
   }
@@ -3659,7 +3659,7 @@ test_that("on Windows, a fit that uses code of the session stops before any work
 
 test_that("the check runs once per call on Windows, and never off it", {
   skip_if(isTRUE(count_cores() < 2L))
-  grid <- expand.grid(depth = 1:2, n_iter = c(3, 6))
+  grd <- expand.grid(depth = 1:2, n_iter = c(3, 6))
   calls <- 0L
   check <- list_globals
   local_mocked_bindings(
@@ -3675,7 +3675,7 @@ test_that("the check runs once per call on Windows, and never off it", {
   run <- function(cores, ...) {
     tune_logo_cv(
       fit_ada(),
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = cores,
@@ -3759,7 +3759,7 @@ test_that("read_default_homes() trusts no default package it cannot read", {
 test_that("a tree's grid row sets its rpart controls, over the fit's own", {
   # the fit's cp of 0.5 stops at the root; each row's cp replaces it
   fit <- rpart::rpart(fml, data = df_noholz, method = "class", cp = 0.5)
-  grid <- data.frame(
+  grd <- data.frame(
     depth = 4,
     cp = c(0, 0.02),
     minsplit = c(10, 30),
@@ -3767,7 +3767,7 @@ test_that("a tree's grid row sets its rpart controls, over the fit's own", {
   )
   res <- tune_logo_cv(
     fit,
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -3808,17 +3808,17 @@ test_that("a tree's grid row sets its rpart controls, over the fit's own", {
 test_that("a tree's depth reaches its refits, however the fit set its controls", {
   # rpart() lets a control list override its direct arguments, so a depth set
   # beside `control` would not take
-  folds <- unique(df_noholz$pid)
+  flds <- unique(df_noholz$pid)
   by_hand <- function(depth) {
-    unlist(lapply(folds, function(fold) {
+    unlist(lapply(flds, function(fld) {
       tree <- rpart::rpart(
         fml,
-        data = df_noholz[df_noholz$pid != fold, ],
+        data = df_noholz[df_noholz$pid != fld, ],
         method = "class",
         maxdepth = depth,
         cp = 0.001
       )
-      unname(predict(tree, df_noholz[df_noholz$pid == fold, ], type = "prob")[,
+      unname(predict(tree, df_noholz[df_noholz$pid == fld, ], type = "prob")[,
         2
       ])
     }))
@@ -4052,28 +4052,28 @@ test_that("the forest tuner sets one seed per fold, drawn from the session", {
   set.seed(1)
   forest <- fit_forest()
   # an NA leaves the argument as the fit's call had it
-  grid <- data.frame(mtry = c(1, 3), maxnodes = c(4, NA))
+  grd <- data.frame(mtry = c(1, 3), maxnodes = c(4, NA))
   set.seed(5)
   res <- muffle_partial_matching(
-    tune_logo_cv(forest, grid, data = df_noholz, group = "pid", verbose = FALSE)
+    tune_logo_cv(forest, grd, data = df_noholz, group = "pid", verbose = FALSE)
   )
   expect_equal(res$model, "rf")
 
   # by hand: the seeds first, then each fold's forest after its fold's seed
-  folds <- unique(df_noholz$pid)
+  flds <- unique(df_noholz$pid)
   set.seed(5)
-  seeds <- sample.int(.Machine$integer.max, length(folds))
+  seeds <- sample.int(.Machine$integer.max, length(flds))
   by_hand <- function(...) {
-    unlist(lapply(seq_along(folds), function(j) {
+    unlist(lapply(seq_along(flds), function(j) {
       set.seed(seeds[j])
       refit <- muffle_partial_matching(randomForest::randomForest(
         fml,
-        data = df_noholz[df_noholz$pid != folds[j], ],
+        data = df_noholz[df_noholz$pid != flds[j], ],
         ntree = 25,
         ...
       ))
-      test <- df_noholz[df_noholz$pid == folds[j], ]
-      unname(predict(refit, test, type = "prob")[, 2])
+      tst <- df_noholz[df_noholz$pid == flds[j], ]
+      unname(predict(refit, tst, type = "prob")[, 2])
     }))
   }
   expect_identical(
@@ -4087,7 +4087,7 @@ test_that("the forest tuner sets one seed per fold, drawn from the session", {
   alone <- muffle_partial_matching(
     tune_logo_cv(
       forest,
-      grid[2, ],
+      grd[2, ],
       data = df_noholz,
       group = "pid",
       verbose = FALSE
@@ -4101,25 +4101,25 @@ test_that("nodesize and ntree in a forest's grid reach the refit", {
   skip_if_not_installed("randomForest")
   set.seed(1)
   forest <- fit_forest()
-  folds <- unique(df_noholz$pid)
+  flds <- unique(df_noholz$pid)
   # by hand, with the tuner's seeds: one per fold, drawn after set.seed(5)
   by_hand <- function(...) {
     set.seed(5)
-    seeds <- sample.int(.Machine$integer.max, length(folds))
-    unlist(lapply(seq_along(folds), function(j) {
+    seeds <- sample.int(.Machine$integer.max, length(flds))
+    unlist(lapply(seq_along(flds), function(j) {
       set.seed(seeds[j])
       refit <- muffle_partial_matching(randomForest::randomForest(
         fml,
-        data = df_noholz[df_noholz$pid != folds[j], ],
+        data = df_noholz[df_noholz$pid != flds[j], ],
         ...
       ))
-      test <- df_noholz[df_noholz$pid == folds[j], ]
-      unname(predict(refit, test, type = "prob")[, 2])
+      tst <- df_noholz[df_noholz$pid == flds[j], ]
+      unname(predict(refit, tst, type = "prob")[, 2])
     }))
   }
   base <- data.frame(mtry = 2, nodesize = 1, ntree = 25)
   base_args <- list(mtry = 2, nodesize = 1, ntree = 25)
-  base_scores <- do.call(by_hand, base_args)
+  base_scrs <- do.call(by_hand, base_args)
   changes <- list(nodesize = list(nodesize = 20), ntree = list(ntree = 60))
   for (column in names(changes)) {
     row <- base
@@ -4137,7 +4137,7 @@ test_that("nodesize and ntree in a forest's grid reach the refit", {
     want <- do.call(by_hand, utils::modifyList(base_args, changes[[column]]))
     expect_identical(res$scores$score, want, label = column)
     # so the setting changed the fit
-    expect_false(identical(want, base_scores), label = column)
+    expect_false(identical(want, base_scrs), label = column)
   }
 })
 
@@ -4145,12 +4145,12 @@ test_that("the forest tuner repeats after set.seed(), at any number of cores", {
   skip_if_not_installed("randomForest")
   set.seed(1)
   forest <- fit_forest()
-  grid <- data.frame(mtry = 1:2)
+  grd <- data.frame(mtry = 1:2)
   run <- function(cores) {
     set.seed(5)
     res <- muffle_partial_matching(tune_logo_cv(
       forest,
-      grid,
+      grd,
       data = df_noholz,
       group = "pid",
       cores = cores,
@@ -4240,13 +4240,13 @@ test_that("logo_cv() on a forest still draws from the session's stream", {
   after_res <- get(".Random.seed", envir = globalenv())
 
   set.seed(3)
-  by_hand <- unlist(lapply(unique(df_noholz$pid), function(fold) {
+  by_hand <- unlist(lapply(unique(df_noholz$pid), function(fld) {
     refit <- muffle_partial_matching(randomForest::randomForest(
       fml,
-      data = df_noholz[df_noholz$pid != fold, ],
+      data = df_noholz[df_noholz$pid != fld, ],
       ntree = 25
     ))
-    unname(predict(refit, df_noholz[df_noholz$pid == fold, ], type = "prob")[,
+    unname(predict(refit, df_noholz[df_noholz$pid == fld, ], type = "prob")[,
       2
     ])
   }))
@@ -4296,25 +4296,25 @@ test_that("a forest's response expression is scored as the refit models it", {
   ))
 
   set.seed(3)
-  folds <- unique(df_noholz$pid)
+  flds <- unique(df_noholz$pid)
   by_hand <- vapply(
-    folds,
-    function(fold) {
-      in_fold <- df_noholz$pid == fold
+    flds,
+    function(fld) {
+      in_fld <- df_noholz$pid == fld
       refit <- muffle_partial_matching(randomForest::randomForest(
         event,
-        data = df_noholz[!in_fold, ],
+        data = df_noholz[!in_fld, ],
         ntree = 25
       ))
-      score <- predict(refit, df_noholz[in_fold, ], type = "prob")[, "failure"]
-      failed <- df_noholz$replicate[in_fold] == "failure"
+      score <- predict(refit, df_noholz[in_fld, ], type = "prob")[, "failure"]
+      failed <- df_noholz$replicate[in_fld] == "failure"
       pos <- score[failed]
       neg <- score[!failed]
       mean(outer(pos, neg, ">") + 0.5 * outer(pos, neg, "=="))
     },
     numeric(1)
   )
-  expect_equal(unname(res$estimates[1, folds, "auroc"]), unname(by_hand))
+  expect_equal(unname(res$estimates[1, flds, "auroc"]), unname(by_hand))
 })
 
 test_that("a forest's refits mute randomForest's own partial match", {
@@ -4453,15 +4453,15 @@ fit_xgb <- function(nrounds = 5, ...) {
 
 # LOGO-CV by hand: one xgboost() fit per project, scored on P(success)
 xgb_by_hand <- function(data, ...) {
-  unlist(lapply(unique(data$pid), function(fold) {
-    train <- data[data$pid != fold, ]
+  unlist(lapply(unique(data$pid), function(fld) {
+    trn <- data[data$pid != fld, ]
     refit <- xgboost::xgboost(
-      x = train[, xgb_predictors],
-      y = train$replicate,
+      x = trn[, xgb_predictors],
+      y = trn$replicate,
       nthreads = 1,
       ...
     )
-    unname(predict(refit, data[data$pid == fold, xgb_predictors]))
+    unname(predict(refit, data[data$pid == fld, xgb_predictors]))
   }))
 }
 
@@ -4517,7 +4517,7 @@ test_that("each XGBoost grid column reaches its xgboost() argument", {
     reg_lambda = 1,
     nrounds = 3
   )
-  base_scores <- do.call(xgb_by_hand, c(list(df_noholz), base_args))
+  base_scrs <- do.call(xgb_by_hand, c(list(df_noholz), base_args))
   changes <- list(
     depth = list(max_depth = 4),
     eta = list(learning_rate = 0.05),
@@ -4545,13 +4545,13 @@ test_that("each XGBoost grid column reaches its xgboost() argument", {
     )
     expect_identical(res$scores$score, by_hand, label = column)
     # so the setting changed the fit
-    expect_false(identical(by_hand, base_scores), label = column)
+    expect_false(identical(by_hand, base_scrs), label = column)
   }
 })
 
 test_that("the XGBoost tuner equals one logo_cv() per setting", {
   skip_if_not_installed("xgboost", "3.0.0")
-  grid <- data.frame(
+  grd <- data.frame(
     depth = c(1, 3),
     eta = c(0.5, 0.1),
     min_child_weight = c(1, 4),
@@ -4560,19 +4560,19 @@ test_that("the XGBoost tuner equals one logo_cv() per setting", {
   )
   res <- tune_logo_cv(
     fit_xgb(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     outcome = "replicate",
     verbose = FALSE
   )
-  for (i in seq_len(nrow(grid))) {
+  for (i in seq_len(nrow(grd))) {
     own <- fit_xgb(
-      nrounds = grid$n_iter[i],
-      max_depth = grid$depth[i],
-      learning_rate = grid$eta[i],
-      min_child_weight = grid$min_child_weight[i],
-      reg_lambda = grid$lambda[i]
+      nrounds = grd$n_iter[i],
+      max_depth = grd$depth[i],
+      learning_rate = grd$eta[i],
+      min_child_weight = grd$min_child_weight[i],
+      reg_lambda = grd$lambda[i]
     )
     one <- logo_cv(
       own,
@@ -4695,11 +4695,11 @@ test_that("a 0-round XGBoost fit is named as the fit's, not a grid column", {
   # xgboost() fits 0 rounds when asked, and a grid without n_iter takes the
   # fit's; it makes 2.5 into 3 rounds, so only this message can arise
   fit <- fit_xgb(nrounds = 0)
-  tune <- function(grid) {
+  tune <- function(grd) {
     tryCatch(
       tune_logo_cv(
         fit,
-        grid,
+        grd,
         data = df_noholz,
         group = "pid",
         outcome = "replicate",
@@ -5012,16 +5012,16 @@ test_that("an XGBoost fit refuses what it cannot honor", {
 test_that("an XGBoost fit's `nested` must be TRUE or FALSE", {
   skip_if_not_installed("xgboost", "3.0.0")
   fit <- fit_xgb()
-  grid <- data.frame(n_iter = 2:3)
+  grd <- data.frame(n_iter = 2:3)
   expect_identical(
-    read_nested_errors(fit, grid, outcome = "replicate"),
+    read_nested_errors(fit, grd, outcome = "replicate"),
     rep("`nested` must be `TRUE` or `FALSE`.", 6L)
   )
 
   # TRUE and FALSE both work
   plain <- tune_logo_cv(
     fit,
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     nested = FALSE,
@@ -5031,7 +5031,7 @@ test_that("an XGBoost fit's `nested` must be TRUE or FALSE", {
   expect_false(plain$nested)
   nested <- tune_logo_cv(
     fit,
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -5046,7 +5046,7 @@ test_that("bad `metric` and `sort_by` stop an XGBoost search before any fit", {
   skip_if_not_installed("xgboost", "3.0.0")
   fit <- fit_xgb()
   local_mocked_bindings(cross_validate = function(...) stop("a fit started"))
-  expect_checked_before_fit(fit, small_grid, outcome = "replicate")
+  expect_checked_before_fit(fit, small_grd, outcome = "replicate")
 })
 
 # the six tuning projects: HOLZ is the locked final test and is never an
@@ -5058,7 +5058,7 @@ read_tuning_projects <- function() {
   tune
 }
 
-xgb_nested_grid <- expand.grid(
+xgb_nested_grd <- expand.grid(
   depth = c(1, 2),
   eta = c(0.1, 0.3),
   n_iter = c(5, 20)
@@ -5072,19 +5072,19 @@ test_that("a nested XGBoost fold equals the by-hand route of the tutorial", {
     y = tune$replicate,
     nthreads = 1
   )
-  folds <- c("ml2", "rpp")
+  flds <- c("ml2", "rpp")
   res <- tune_logo_cv(
     xgb_fit,
-    xgb_nested_grid,
+    xgb_nested_grd,
     data = tune,
     group = "pid",
-    holdout = folds,
+    holdout = flds,
     nested = TRUE,
     outcome = "replicate",
     verbose = FALSE
   )
   expect_identical(res$model, "xgboost")
-  expect_identical(res$selected$project, folds)
+  expect_identical(res$selected$project, flds)
   expect_named(
     res$selected,
     c(
@@ -5099,39 +5099,39 @@ test_that("a nested XGBoost fold equals the by-hand route of the tutorial", {
     )
   )
 
-  for (fold in folds) {
+  for (fld in flds) {
     # a search on the outer training part, its pick by summary(), then the
     # pick refitted on that part and scored on the fold (data-raw/benchmark.R)
-    inner <- tune_logo_cv(
+    inr <- tune_logo_cv(
       xgb_fit,
-      xgb_nested_grid,
-      data = tune[tune$pid != fold, ],
+      xgb_nested_grd,
+      data = tune[tune$pid != fld, ],
       group = "pid",
       outcome = "replicate",
       verbose = FALSE
     )
-    pick <- summary(inner, "auroc", sort_by = "lower")[1, ]
-    final <- tune_logo_cv(
+    pick <- summary(inr, "auroc", sort_by = "lower")[1, ]
+    fnl <- tune_logo_cv(
       xgb_fit,
-      pick[names(xgb_nested_grid)],
+      pick[names(xgb_nested_grd)],
       data = tune,
       group = "pid",
-      holdout = fold,
+      holdout = fld,
       outcome = "replicate",
       verbose = FALSE
     )
-    chosen <- res$selected[res$selected$project == fold, ]
-    expect_identical(chosen$setting, as.integer(rownames(pick)), label = fold)
-    expect_identical(chosen$inner_value, pick$lower, label = fold)
+    chosen <- res$selected[res$selected$project == fld, ]
+    expect_identical(chosen$setting, as.integer(rownames(pick)), label = fld)
+    expect_identical(chosen$inner_value, pick$lower, label = fld)
     expect_identical(
-      res$estimates[fold, ],
-      final$estimates[1, fold, ],
-      label = fold
+      res$estimates[fld, ],
+      fnl$estimates[1, fld, ],
+      label = fld
     )
     expect_identical(
-      res$scores$score[res$scores$project == fold],
-      final$scores$score,
-      label = fold
+      res$scores$score[res$scores$project == fld],
+      fnl$scores$score,
+      label = fld
     )
   }
 })
@@ -5141,7 +5141,7 @@ test_that("the methods work on a nested XGBoost result", {
   skip_if_not_installed("xgboost", "3.0.0")
   res <- tune_logo_cv(
     fit_xgb(),
-    xgb_nested_grid,
+    xgb_nested_grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -5254,10 +5254,10 @@ test_that("an XGBoost held-out group of one row keeps a column per setting", {
   data$part <- "train"
   data$part[1] <- "solo"
   fit <- fit_xgb()
-  grid <- data.frame(n_iter = c(2, 4))
+  grd <- data.frame(n_iter = c(2, 4))
   res <- tune_logo_cv(
     fit,
-    grid,
+    grd,
     data = data,
     group = "part",
     holdout = "solo",
@@ -5266,7 +5266,7 @@ test_that("an XGBoost held-out group of one row keeps a column per setting", {
   )
   expect_identical(res$projects$n, 1L)
   by_hand <- vapply(
-    grid$n_iter,
+    grd$n_iter,
     function(n) {
       refit <- xgboost::xgboost(
         x = data[-1, xgb_predictors],
@@ -5372,16 +5372,16 @@ test_that("the tutorial's XGBoost pick rebuilds the benchmark's xgboost row", {
   data(altmext)
   data(benchmark)
   df <- altmext
-  pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
-  out_nme <- "replicate"
+  x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+  y_nm <- "replicate"
   df_noholz <- df[df$pid != "holz", ]
   xgb_fit <- xgboost::xgboost(
-    x = df_noholz[, pred_nms],
-    y = df_noholz[, out_nme],
+    x = df_noholz[, x_nms],
+    y = df_noholz[, y_nm],
     nthreads = 1
   )
   # row 105 of the tutorial's grid of 180
-  best <- data.frame(
+  bst <- data.frame(
     depth = 4,
     eta = 0.05,
     min_child_weight = 5,
@@ -5390,19 +5390,19 @@ test_that("the tutorial's XGBoost pick rebuilds the benchmark's xgboost row", {
   )
   tuning <- tune_logo_cv(
     xgb_fit,
-    best,
+    bst,
     data = df_noholz,
     group = "pid",
-    outcome = out_nme,
+    outcome = y_nm,
     verbose = FALSE
   )
-  final <- tune_logo_cv(
+  fnl <- tune_logo_cv(
     xgb_fit,
-    best,
+    bst,
     data = df,
     group = "pid",
     holdout = "holz",
-    outcome = out_nme,
+    outcome = y_nm,
     verbose = FALSE
   )
   projects <- dimnames(tuning$estimates)$project
@@ -5415,7 +5415,7 @@ test_that("the tutorial's XGBoost pick rebuilds the benchmark's xgboost row", {
     )
     expect_identical(
       row$holz,
-      final$estimates[1, "holz", metric],
+      fnl$estimates[1, "holz", metric],
       label = metric
     )
   }
@@ -5651,18 +5651,18 @@ test_that("the fit's control reaches every refit", {
   )))
 
   # and the tree's refit is its own call run again on the training rows
-  train <- df_noholz[df_noholz$pid != "eerp", ]
-  test <- df_noholz[df_noholz$pid == "eerp", ]
+  trn <- df_noholz[df_noholz$pid != "eerp", ]
+  tst <- df_noholz[df_noholz$pid == "eerp", ]
   res <- logo_cv(loose_tree, data = df_noholz, group = "pid", verbose = FALSE)
   by_hand <- rpart::rpart(
     fml,
-    data = train,
+    data = trn,
     method = "class",
     maxdepth = 4,
     minsplit = 5,
     minbucket = 2
   ) |>
-    predict(test, type = "prob")
+    predict(tst, type = "prob")
   expect_equal(
     res$scores$score[res$scores$project == "eerp"],
     unname(by_hand[, "success"])
@@ -5673,21 +5673,21 @@ test_that("adaboost's base learners match a direct adaboost() fit", {
   # the default control is shared, so going through logo_cv() and calling
   # adaboost() by hand must fit the same trees on the same fold
   voi <- c("replicate", "power.o", "effect_size.o", "n.o", "p_value.o")
-  train <- df_noholz[df_noholz$pid != "eerp", voi]
-  test <- df_noholz[df_noholz$pid == "eerp", voi]
+  trn <- df_noholz[df_noholz$pid != "eerp", voi]
+  tst <- df_noholz[df_noholz$pid == "eerp", voi]
 
   by_hand <- rpart::rpart(
     fml,
-    data = train,
+    data = trn,
     maxdepth = 1,
     model = TRUE
   ) |>
     adaboost(n_iter = 10, eta = 1, verbose = FALSE, check_inputs = FALSE)
   want <- auroc(
-    test$replicate,
+    tst$replicate,
     predict(
       by_hand,
-      test[, -1],
+      tst[, -1],
       type = "margin",
       verbose = FALSE,
       check_inputs = FALSE
@@ -5780,7 +5780,7 @@ test_that("logo_cv() on an adaboost fit equals tune_logo_cv() with the fit's own
   fit <- adaboost(h, n_iter = 5, eta = 0.5, verbose = FALSE)
 
   from_fit <- logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE)
-  from_grid <- tune_logo_cv(
+  from_grd <- tune_logo_cv(
     fit,
     grid = data.frame(depth = 1, n_iter = 5, eta = 0.5),
     data = df_noholz,
@@ -5788,8 +5788,8 @@ test_that("logo_cv() on an adaboost fit equals tune_logo_cv() with the fit's own
     verbose = FALSE
   )
 
-  expect_identical(from_fit$estimates, from_grid$estimates)
-  expect_identical(from_fit$scores, from_grid$scores)
+  expect_identical(from_fit$estimates, from_grd$estimates)
+  expect_identical(from_fit$scores, from_grd$scores)
   expect_equal(
     from_fit$grid[, c("n_iter", "eta", "depth")],
     data.frame(n_iter = 5, eta = 0.5, depth = 1)
@@ -5921,10 +5921,10 @@ test_that("bootstrap() on logo_cv equals the per-project loop", {
 
   set.seed(3)
   manual <- lapply(res$projects$project, function(p) {
-    rows <- res$scores$project == p
+    rws <- res$scores$project == p
     suppressWarnings(bootstrap(
-      res$scores$actual[rows],
-      res$scores$score[rows],
+      res$scores$actual[rws],
+      res$scores$score[rws],
       n_resample = 50
     ))
   })
@@ -5963,10 +5963,10 @@ test_that("bootstrap() reports a project's rejected resamples by name", {
 })
 
 test_that("bootstrap() on logo_cv needs one setting and stored scores", {
-  grid <- expand.grid(n_iter = c(3, 5), eta = 1, depth = 1)
+  grd <- expand.grid(n_iter = c(3, 5), eta = 1, depth = 1)
   res <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     verbose = FALSE
@@ -5981,9 +5981,9 @@ test_that("bootstrap() on logo_cv needs one setting and stored scores", {
   expect_identical(one$estimates[1, , ], res$estimates[2, , ])
   expect_equal(one$grid$n_iter, 5)
 
-  no_scores <- res
-  no_scores$scores <- NULL
-  expect_error(bootstrap(no_scores, setting = 2), "Rerun logo_cv")
+  no_scrs <- res
+  no_scrs$scores <- NULL
+  expect_error(bootstrap(no_scrs, setting = 2), "Rerun logo_cv")
 })
 
 test_that("bootstrap() keeps the holdout of a logo_cv result", {
@@ -6001,10 +6001,10 @@ test_that("bootstrap() keeps the holdout of a logo_cv result", {
 })
 
 test_that("nested tune_logo_cv keeps the chosen setting's scores and bootstraps", {
-  grid <- expand.grid(n_iter = c(3, 5), eta = 1, depth = 1)
+  grd <- expand.grid(n_iter = c(3, 5), eta = 1, depth = 1)
   res <- tune_logo_cv(
     fit_ada(),
-    grid,
+    grd,
     data = df_noholz,
     group = "pid",
     nested = TRUE,
@@ -6079,8 +6079,8 @@ test_that("the y-axis keeps its tick at 1 and draws none above", {
       character(1)
     )
     # the last side-2 axis: plot() records its own suppressed one first
-    left <- Filter(function(e) isTRUE(e[[2]][[2]] == 2), items[fn == "C_axis"])
-    left[[length(left)]][[2]][[3]]
+    lft <- Filter(function(e) isTRUE(e[[2]][[2]] == 2), items[fn == "C_axis"])
+    lft[[length(lft)]][[2]][[3]]
   }
   # two projects score 1 at the top 3, so the axis must reach 1
   ticks <- y_ticks("patk_3")

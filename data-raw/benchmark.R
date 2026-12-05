@@ -17,58 +17,65 @@ for (pkg in c("randomForest", "xgboost")) {
 data("altmext")
 data("hypergrid")
 df <- altmext
-pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
-out_nme <- "replicate"
-voi_nms <- c(pred_nms, out_nme)
+x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+y_nm <- "replicate"
+voi_nms <- c(x_nms, y_nm)
 
 # HOLZ is the final test; the other six are the tuning projects
 df_holz <- df[df$pid == "holz", ]
 df_noholz <- df[df$pid != "holz", ]
-df_split <- split(df_noholz, df_noholz$pid)
-proj_nms <- names(df_split)
+df_splt <- split(df_noholz, df_noholz$pid)
+prj_nms <- names(df_splt)
 metrics <- list_metrics()
 
 # The choice of Module 7 from hypergrid: the highest `lower`, the mean across
 # the projects minus their SD
 auc_all <- hypergrid$auroc
 auc_all$lower <- auc_all$mean - auc_all$sd
-ada_best <- auc_all[order(-auc_all$lower), ][1, ]
-stopifnot(ada_best$depth == 2, ada_best$n_iter == 2000, ada_best$eta == 0.02)
+ada_bst <- auc_all[order(-auc_all$lower), ][1, ]
+stopifnot(ada_bst$depth == 2, ada_bst$n_iter == 2000, ada_bst$eta == 0.02)
 
 # Listing 35: refit it on all six tuning projects
-h_final <- rpart::rpart(
+h_fnl <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
   method = "class",
-  maxdepth = ada_best$depth,
+  maxdepth = ada_bst$depth,
   parms = list(split = "gini"),
   model = TRUE
 )
-ada_final <- h_final |>
-  adaboost(n_iter = ada_best$n_iter, eta = ada_best$eta, verbose = FALSE)
+ada_fnl <- h_fnl |>
+  adaboost(n_iter = ada_bst$n_iter, eta = ada_bst$eta, verbose = FALSE)
 
 # The tree's depth by the rule of Module 7: LOGO-CV on the six tuning
 # projects, the highest `lower`
-tree_hgrid <- data.frame(depth = 1:4)
+tree_grd <- data.frame(depth = 1:4)
 tree_tune <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
   method = "class"
 ) |>
-  tune_logo_cv(tree_hgrid, data = df_noholz, group = "pid")
+  tune_logo_cv(tree_grd, data = df_noholz, group = "pid")
 # summary() keeps tied rows in grid order, so a tie goes to the smallest depth
-tree_best <- summary(tree_tune, "auroc", sort_by = "lower")[1, ]
+tree_bst <- summary(tree_tune, "auroc", sort_by = "lower")[1, ]
 
 # The three baselines, fitted on the six tuning projects
-logit_fit <- glm(replicate ~ ., data = df_noholz[, voi_nms], family = binomial)
+logit_fit <- glm(
+  replicate ~ .,
+  data = df_noholz[, voi_nms],
+  family = binomial
+)
 tree_fit <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
   method = "class",
-  maxdepth = tree_best$depth
+  maxdepth = tree_bst$depth
 )
 set.seed(112)
-rf_fit <- randomForest::randomForest(replicate ~ ., data = df_noholz[, voi_nms])
+rf_fit <- randomForest::randomForest(
+  replicate ~ .,
+  data = df_noholz[, voi_nms]
+)
 
 # Each model scored as AdaBoost was: LOGO-CV on the six tuning projects, then
 # once on HOLZ
@@ -76,7 +83,7 @@ fits <- list(
   logit = logit_fit,
   tree = tree_fit,
   rf = rf_fit,
-  adaboost = ada_final
+  adaboost = ada_fnl
 )
 logo_tune <- list()
 logo_holz <- list()
@@ -95,7 +102,7 @@ for (nm in names(fits)) {
 
 # XGBoost by the same workflow: four hyperparameters crossed with five
 # numbers of rounds
-xgb_hgrid <- expand.grid(
+xgb_grd <- expand.grid(
   depth = c(1, 2, 4),
   eta = c(0.1, 0.05, 0.01),
   min_child_weight = c(1, 5),
@@ -103,17 +110,17 @@ xgb_hgrid <- expand.grid(
   n_iter = c(50, 100, 200, 500, 1000)
 )
 xgb_fit <- xgboost::xgboost(
-  x = df_noholz[, pred_nms],
-  y = df_noholz[, out_nme],
+  x = df_noholz[, x_nms],
+  y = df_noholz[, y_nm],
   nthreads = 1
 )
 started <- Sys.time()
 xgb_tune <- tune_logo_cv(
   xgb_fit,
-  xgb_hgrid,
+  xgb_grd,
   data = df_noholz,
   group = "pid",
-  outcome = out_nme
+  outcome = y_nm
 )
 message(sprintf(
   "XGBoost grid: %.1f min",
@@ -122,36 +129,36 @@ message(sprintf(
 # XGBoost has its own rule, which differs from the highest `lower` used for
 # AdaBoost and the tree: the best worst project, ties broken by `lower`. Rows
 # 105 and 180 tie on both; summary() keeps grid order, so 105 comes first.
-xgb_best <- summary(xgb_tune, "auroc", sort_by = c("min", "lower"))[1, ]
+xgb_bst <- summary(xgb_tune, "auroc", sort_by = c("min", "lower"))[1, ]
 stopifnot(
-  xgb_best$depth == 4,
-  xgb_best$n_iter == 200,
-  xgb_best$eta == 0.05,
-  xgb_best$min_child_weight == 5,
-  xgb_best$lambda == 10
+  xgb_bst$depth == 4,
+  xgb_bst$n_iter == 200,
+  xgb_bst$eta == 0.05,
+  xgb_bst$min_child_weight == 5,
+  xgb_bst$lambda == 10
 )
 
 # Refit the pick on all six tuning projects and score HOLZ once
 xgb_holz <- tune_logo_cv(
   xgb_fit,
-  xgb_best[names(xgb_hgrid)],
+  xgb_bst[names(xgb_grd)],
   data = df,
   group = "pid",
   holdout = "holz",
-  outcome = out_nme
+  outcome = y_nm
 )
 
 # Every metric for the XGBoost pick: its row of the grid, and HOLZ. The row
 # names of summary() are the settings' row numbers in the grid.
 xgb_est <- cbind(
-  t(xgb_tune$estimates[rownames(xgb_best), proj_nms, metrics]),
+  t(xgb_tune$estimates[rownames(xgb_bst), prj_nms, metrics]),
   holz = xgb_holz$estimates[1, "holz", metrics]
 )
 
 # One metric x project matrix per model, HOLZ last
 est <- lapply(names(fits), \(nm) {
   cbind(
-    t(logo_tune[[nm]]$estimates[1, proj_nms, metrics]),
+    t(logo_tune[[nm]]$estimates[1, prj_nms, metrics]),
     holz = logo_holz[[nm]]$estimates[1, "holz", metrics]
   )
 })
@@ -161,36 +168,36 @@ est$xgboost <- xgb_est
 benchmark <- lapply(setNames(metrics, metrics), \(metric) {
   data.frame(
     model = names(est),
-    t(vapply(est, \(e) e[metric, ], numeric(length(proj_nms) + 1))),
+    t(vapply(est, \(e) e[metric, ], numeric(length(prj_nms) + 1))),
     row.names = NULL
   )
 })
 
-proj_cols <- c(proj_nms, "holz")
+prj_cols <- c(prj_nms, "holz")
 attr(benchmark, "projects") <- data.frame(
-  project = proj_cols,
-  n = as.vector(table(df$pid)[proj_cols]),
+  project = prj_cols,
+  n = as.vector(table(df$pid)[prj_cols]),
   base_rate = as.vector(
-    tapply(df[, out_nme] == "success", df$pid, mean)[proj_cols]
+    tapply(df[, y_nm] == "success", df$pid, mean)[prj_cols]
   ),
   row.names = NULL
 )
 # One row per model and hyperparameter; the logit has none. Names follow the
 # tutorial where it has one, the fitting package otherwise.
 settings <- list(
-  tree = list(depth = tree_best$depth),
+  tree = list(depth = tree_bst$depth),
   rf = list(ntree = rf_fit$ntree, mtry = rf_fit$mtry),
   adaboost = list(
-    depth = ada_best$depth,
-    n_iter = ada_best$n_iter,
-    eta = ada_best$eta
+    depth = ada_bst$depth,
+    n_iter = ada_bst$n_iter,
+    eta = ada_bst$eta
   ),
   xgboost = list(
-    depth = xgb_best$depth,
-    n_iter = xgb_best$n_iter,
-    eta = xgb_best$eta,
-    min_child_weight = xgb_best$min_child_weight,
-    lambda = xgb_best$lambda
+    depth = xgb_bst$depth,
+    n_iter = xgb_bst$n_iter,
+    eta = xgb_bst$eta,
+    min_child_weight = xgb_bst$min_child_weight,
+    lambda = xgb_bst$lambda
   )
 )
 # Text, one value at a time: as numbers, 0.02 prints as 2e-02
@@ -215,35 +222,35 @@ stopifnot(
   isTRUE(all.equal(
     unname(unlist(benchmark$auroc[
       benchmark$auroc$model == "adaboost",
-      proj_nms
+      prj_nms
     ])),
-    unname(unlist(ada_best[proj_nms]))
+    unname(unlist(ada_bst[prj_nms]))
   ))
 )
 ada_y <- predict(
-  ada_final,
-  newdata = df_holz[, pred_nms],
+  ada_fnl,
+  newdata = df_holz[, x_nms],
   type = "margin",
   verbose = FALSE
 )
-tree_y <- predict(tree_fit, df_holz[, pred_nms], type = "prob")[, "success"]
-rf_y <- predict(rf_fit, df_holz[, pred_nms], type = "prob")[, "success"]
+tree_y <- predict(tree_fit, df_holz[, x_nms], type = "prob")[, "success"]
+rf_y <- predict(rf_fit, df_holz[, x_nms], type = "prob")[, "success"]
 xgb_y <- xgboost::xgboost(
-  x = df_noholz[, pred_nms],
-  y = df_noholz[, out_nme],
-  max_depth = xgb_best$depth,
-  learning_rate = xgb_best$eta,
-  min_child_weight = xgb_best$min_child_weight,
-  reg_lambda = xgb_best$lambda,
-  nrounds = xgb_best$n_iter,
+  x = df_noholz[, x_nms],
+  y = df_noholz[, y_nm],
+  max_depth = xgb_bst$depth,
+  learning_rate = xgb_bst$eta,
+  min_child_weight = xgb_bst$min_child_weight,
+  reg_lambda = xgb_bst$lambda,
+  nrounds = xgb_bst$n_iter,
   nthreads = 1
 ) |>
-  predict(df_holz[, pred_nms])
+  predict(df_holz[, x_nms])
 direct <- c(
-  tree = auroc(df_holz[, out_nme], tree_y),
-  rf = auroc(df_holz[, out_nme], rf_y),
-  adaboost = auroc(df_holz[, out_nme], ada_y),
-  xgboost = auroc(df_holz[, out_nme], xgb_y)
+  tree = auroc(df_holz[, y_nm], tree_y),
+  rf = auroc(df_holz[, y_nm], rf_y),
+  adaboost = auroc(df_holz[, y_nm], ada_y),
+  xgboost = auroc(df_holz[, y_nm], xgb_y)
 )
 stored <- setNames(benchmark$auroc$holz, benchmark$auroc$model)[names(direct)]
 stopifnot(isTRUE(all.equal(direct, stored)))

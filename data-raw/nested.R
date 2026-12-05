@@ -59,12 +59,12 @@ rounds <- c(
 # the final test, and only because HOLZ's fold repeats it: its inner search is
 # hypergrid's run on the six tuning projects, so it must pick hypergrid's
 # choice, the setting the benchmark scored on HOLZ. Check that choice first.
-ada_best <- summary(hypergrid)[1, ]
+ada_bst <- summary(hypergrid)[1, ]
 stopifnot(
-  rownames(ada_best) == "438",
-  ada_best$depth == 2,
-  ada_best$n_iter == 2000,
-  ada_best$eta == 0.02
+  rownames(ada_bst) == "438",
+  ada_bst$depth == 2,
+  ada_bst$n_iter == 2000,
+  ada_bst$eta == 0.02
 )
 
 # The recipe of data-raw/hypergrid.R: a stump on the four predictors with
@@ -79,12 +79,12 @@ ada_recipe <- rpart::rpart(
   adaboost(n_iter = 10, eta = 1, verbose = FALSE)
 
 # hypergrid's grid in its row order: n_iter fastest, then eta, then depth
-ada_hgrid <- expand.grid(n_iter = rounds, eta = etas, depth = depths)
+ada_grd <- expand.grid(n_iter = rounds, eta = etas, depth = depths)
 stopifnot(
-  nrow(ada_hgrid) == nrow(hypergrid$auroc),
+  nrow(ada_grd) == nrow(hypergrid$auroc),
   all(vapply(
     c("depth", "n_iter", "eta"),
-    \(column) identical(ada_hgrid[[column]], hypergrid$auroc[[column]]),
+    \(column) identical(ada_grd[[column]], hypergrid$auroc[[column]]),
     logical(1)
   ))
 )
@@ -92,7 +92,7 @@ stopifnot(
 started <- Sys.time()
 nested <- tune_logo_cv(
   ada_recipe,
-  ada_hgrid,
+  ada_grd,
   data = altmext,
   group = "pid",
   nested = TRUE,
@@ -118,12 +118,12 @@ stopifnot(
     nested$estimates["holz", "auroc"],
     benchmark$auroc$holz[benchmark$auroc$model == "adaboost"]
   )),
-  isTRUE(all.equal(ada_holz$inner_value, ada_best$lower))
+  isTRUE(all.equal(ada_holz$inner_value, ada_bst$lower))
 )
 
 stopifnot(
   setequal(rownames(nested$estimates), unique(altmext$pid)),
-  nrow(nested$grid) == nrow(ada_hgrid),
+  nrow(nested$grid) == nrow(ada_grd),
   !anyNA(nested$estimates[, "auroc"])
 )
 

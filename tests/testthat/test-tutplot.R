@@ -141,10 +141,10 @@ test_that("a path writes one PDF and leaves the open devices as they were", {
     tutplot_logocv = \(file) tutplot_logocv(res, bootstrap = FALSE, file = file)
   )
 
-  for (name in names(figures)) {
+  for (nm in names(figures)) {
     f <- tempfile(fileext = ".pdf")
     before <- grDevices::dev.list()
-    figures[[name]](f)
+    figures[[nm]](f)
     after <- grDevices::dev.list()
     # close a stray device before asserting, so it cannot hide the next one
     for (device in setdiff(after, before)) {
@@ -154,9 +154,9 @@ test_that("a path writes one PDF and leaves the open devices as they were", {
     expect_identical(
       after,
       before,
-      label = paste0("devices after ", name, "()")
+      label = paste0("devices after ", nm, "()")
     )
-    expect_gt(file.size(f), 0, label = paste0("the PDF of ", name, "()"))
+    expect_gt(file.size(f), 0, label = paste0("the PDF of ", nm, "()"))
     unlink(f)
   }
 })
@@ -438,13 +438,13 @@ test_that("Figure 7's legend names the tutorial's curves without numbers", {
   on.exit(grDevices::dev.off(), add = TRUE)
   # the tutorial's call, its numbers typed out, and its first stump's weight
   # unrounded: compared at the three digits the default keeps
-  alpha1 <- run_round_one(altmext_splits$train)$alpha
+  alp1 <- run_round_one(altmext_splits$train)$alpha
   expect_identical(
     tutplot_updatefactor(alpha = c(0.7, 0.499, 0.3))$legend,
     words
   )
   expect_identical(
-    tutplot_updatefactor(alpha = c(0.7, alpha1, 0.3))$legend,
+    tutplot_updatefactor(alpha = c(0.7, alp1, 0.3))$legend,
     words
   )
 })
@@ -464,11 +464,11 @@ test_that("Figure 7's legend shows the numbers for any other alpha", {
     c(0.7, 0.499),
     c(0.8, 0.7, 0.499, 0.3)
   )
-  for (alpha in others) {
-    legend <- tutplot_updatefactor(alpha = alpha, ylim = c(0.2, 2.6))$legend
+  for (alp in others) {
+    legend <- tutplot_updatefactor(alpha = alp, ylim = c(0.2, 2.6))$legend
     expect_identical(
       vapply(legend, deparse1, character(1)),
-      paste0("alpha[t] * \" = \" * \"", vapply(alpha, format, ""), "\"")
+      paste0("alpha[t] * \" = \" * \"", vapply(alp, format, ""), "\"")
     )
   }
 })
@@ -494,18 +494,18 @@ test_that("Figure 7's legend spaces its keys evenly, centered on the panel", {
   # left aligned
   keys <- find_calls(out$calls, "C_segments")
   expect_length(keys, 1)
-  key_left <- keys[[1]][[2]]
-  key_right <- keys[[1]][[4]]
-  label_left <- find_calls(out$calls, "C_text")[[1]][[2]]$x
-  label_right <- label_left + seen$widths
-  own_label <- (label_left - key_right) * seen$pt
-  label_before <- (key_left[-1] - label_right[-3]) * seen$pt
+  key_lft <- keys[[1]][[2]]
+  key_rgt <- keys[[1]][[4]]
+  label_lft <- find_calls(out$calls, "C_text")[[1]][[2]]$x
+  label_rgt <- label_lft + seen$widths
+  own_label <- (label_lft - key_rgt) * seen$pt
+  label_before <- (key_lft[-1] - label_rgt[-3]) * seen$pt
 
   expect_true(all(own_label > 0))
   expect_equal(label_before, own_label[-1])
   # what it draws, from the first key's left end to the last label's right
   # end, is centered on the panel, to a hundredth of a point
-  drawn_middle <- (min(key_left) + max(label_right)) / 2
+  drawn_middle <- (min(key_lft) + max(label_rgt)) / 2
   expect_lt(abs(drawn_middle - seen$middle) * seen$pt, 0.01)
 })
 
@@ -666,22 +666,22 @@ test_that("tutplot_weightupdate() derives the misclassified set from the weights
   # the reviewer metrics only -- on the full frame `eid` identifies every row,
   # so the learner would be perfect and nothing would ever be reweighted
   voinms <- c("power.o", "effect_size.o", "n.o", "p_value.o", "replicate")
-  train <- altmext_splits$train[, voinms]
-  y <- train$replicate
-  d1 <- rep(1, nrow(train)) / nrow(train)
+  trn <- altmext_splits$train[, voinms]
+  y <- trn$replicate
+  d1 <- rep(1, nrow(trn)) / nrow(trn)
   h1 <- rpart::rpart(
     replicate ~ .,
-    data = train,
+    data = trn,
     method = "class",
     maxdepth = 1,
     maxsurrogate = 0,
     weights = d1
   )
-  y_retro <- predict(h1, newdata = train, type = "class")
+  y_rtr <- predict(h1, newdata = trn, type = "class")
 
   # the figure marks no misclassified point; they are the dots that moved up
   grew <- which((w$d2 > w$d1)[seq_len(w$n)])
-  expect_identical(grew, which((y_retro != y)[seq_len(w$n)]))
+  expect_identical(grew, which((y_rtr != y)[seq_len(w$n)]))
   # what the caption states: 9 of the first 25 were misclassified
   expect_length(grew, 9)
 })
@@ -712,25 +712,25 @@ test_that("tutplot_weightupdate() takes its own weights and honors n", {
   expect_length(ten$fill, 10)
 
   # weights supplied directly, no model in sight; one per row of `data`
-  rows <- altmext_splits$train[1:10, ]
+  rws <- altmext_splits$train[1:10, ]
   d1 <- rep(0.1, 10)
   d2 <- c(rep(0.05, 8), 0.3, 0.3)
-  own <- tutplot_weightupdate(data = rows, d1 = d1, d2 = d2, n = 10)
+  own <- tutplot_weightupdate(data = rws, d1 = d1, d2 = d2, n = 10)
   expect_identical(own$d1, d1)
   expect_identical(own$d2, d2)
   expect_identical(which(own$d2 > own$d1), c(9L, 10L))
 
   expect_error(
-    tutplot_weightupdate(data = rows, d1 = rep(0.1, 10), d2 = rep(0.1, 9)),
+    tutplot_weightupdate(data = rws, d1 = rep(0.1, 10), d2 = rep(0.1, 9)),
     "same length"
   )
 })
 
 test_that("run_round_one() reproduces the tutorial's D1 and D2", {
-  train <- altmext_splits$train
-  r <- run_round_one(train)
+  trn <- altmext_splits$train
+  r <- run_round_one(trn)
 
-  expect_equal(r$d1, rep(1, nrow(train)) / nrow(train))
+  expect_equal(r$d1, rep(1, nrow(trn)) / nrow(trn))
   expect_equal(sum(r$d2), 1)
   # alpha is positive, which is what makes a missed point grow
   expect_gt(r$alpha, 0)
@@ -742,23 +742,23 @@ test_that("tutplot_modelweight() marks the reader's own learner exactly", {
 
   # the tutorial's own numbers, Listings 21-22 recomputed independently
   voinms <- c("power.o", "effect_size.o", "n.o", "p_value.o", "replicate")
-  train <- altmext_splits$train[, voinms]
-  y <- train$replicate
-  d1 <- rep(1, nrow(train)) / nrow(train)
+  trn <- altmext_splits$train[, voinms]
+  y <- trn$replicate
+  d1 <- rep(1, nrow(trn)) / nrow(trn)
   h1 <- rpart::rpart(
     replicate ~ .,
-    data = train,
+    data = trn,
     method = "class",
     maxdepth = 1,
     weights = d1
   )
-  y_retro <- predict(h1, newdata = train, type = "class")
-  perf <- sum(d1 * (y_retro == y))
-  alpha1 <- 1 / 2 * log(perf / (1 - perf)) * 1
+  y_rtr <- predict(h1, newdata = trn, type = "class")
+  perf <- sum(d1 * (y_rtr == y))
+  alp1 <- 1 / 2 * log(perf / (1 - perf)) * 1
 
   marked <- tutplot_modelweight(marked_perf = perf)
 
-  expect_equal(marked$alpha, alpha1)
+  expect_equal(marked$alpha, alp1)
   # the caption's model weight, and four decimals as a regression check
   expect_equal(round(marked$alpha, 3), 0.499)
   expect_equal(round(marked$alpha, 4), 0.4986)
@@ -890,20 +890,20 @@ test_that("tutplot_weightupdate() reads the class from `data`, not a chi", {
   expect_error(tutplot_weightupdate(chi = rep(1, 141)))
 
   # the class comes from the `replicate` column, as a two-class outcome
-  train <- altmext_splits$train
+  trn <- altmext_splits$train
   expect_error(
-    tutplot_weightupdate(data = train[, names(train) != "replicate"]),
+    tutplot_weightupdate(data = trn[, names(trn) != "replicate"]),
     "`replicate` column"
   )
-  three <- train
-  three$replicate <- factor(rep(c("a", "b", "c"), length.out = nrow(train)))
+  three <- trn
+  three$replicate <- factor(rep(c("a", "b", "c"), length.out = nrow(trn)))
   expect_error(tutplot_weightupdate(data = three), "two levels")
 })
 
 test_that("d1 and d2 need one value per row of `data`, in row order", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
-  rows <- altmext_splits$train[1:10, ]
+  rws <- altmext_splits$train[1:10, ]
 
   # ten weights for the 141 rows of the default data: whose class is whose?
   expect_error(
@@ -911,7 +911,7 @@ test_that("d1 and d2 need one value per row of `data`, in row order", {
     "one value per row of `data`"
   )
   expect_error(
-    tutplot_weightupdate(data = rows, d1 = rep(0.1, 11), d2 = rep(0.1, 11)),
+    tutplot_weightupdate(data = rws, d1 = rep(0.1, 11), d2 = rep(0.1, 11)),
     "one value per row of `data`"
   )
   # a missing one is computed from `data`: 141 weights against the 10 given
@@ -921,7 +921,7 @@ test_that("d1 and d2 need one value per row of `data`, in row order", {
   )
 
   # row order: the class of row i colors the dots of weight i
-  reordered <- rows[10:1, ]
+  reordered <- rws[10:1, ]
   flipped <- tutplot_weightupdate(
     data = reordered,
     d1 = rep(0.1, 10),
@@ -1017,12 +1017,12 @@ test_that("Figure 8 rings both classes in the same dark ink", {
 })
 
 test_that("the boundary figure keeps its white ring on purple dots", {
-  train <- altmext_splits$train
+  trn <- altmext_splits$train
   palette <- viridisLite::viridis(2)
   fit <- stump()
-  out <- record_calls(tutplot_boundary(fit, data = train, resolution = 20))
+  out <- record_calls(tutplot_boundary(fit, data = trn, resolution = 20))
   drawn <- Filter(
-    \(call) length(call[[2]]$x) == nrow(train),
+    \(call) length(call[[2]]$x) == nrow(trn),
     find_calls(out$calls, "C_plotXY")
   )
   expect_length(drawn, 1)
@@ -1030,11 +1030,11 @@ test_that("the boundary figure keeps its white ring on purple dots", {
 
   # in drawing order, misclassified first; their rings are paler, so only the
   # correctly classified points carry the plain ring
-  wrong <- find_misclassified(fit, train, "replicate")
+  wrong <- find_misclassified(fit, trn, "replicate")
   in_order <- order(!wrong)
-  class <- as_binary(train$replicate)[in_order]
-  purple <- !wrong[in_order] & class == 0L
-  yellow <- !wrong[in_order] & class == 1L
+  cls <- as_binary(trn$replicate)[in_order]
+  purple <- !wrong[in_order] & cls == 0L
+  yellow <- !wrong[in_order] & cls == 1L
   # on the colored regions a white ring shows, so Figure 3 keeps it
   expect_identical(unique(drawn[[7]][purple]), palette[1])
   expect_identical(unique(drawn[[6]][purple]), "white")
@@ -1073,9 +1073,9 @@ test_that("Figure 8 keeps a caller's ylim, naming only the ticks inside it", {
 })
 
 test_that("Figure 8 falls back past four weights or on a collision", {
-  rows <- altmext_splits$train[1:10, ]
+  rws <- altmext_splits$train[1:10, ]
   d1 <- rep(0.1, 10)
-  draw <- function(d2) record_column(tutplot_weightupdate(rows, d1, d2, n = 10))
+  draw <- function(d2) record_column(tutplot_weightupdate(rws, d1, d2, n = 10))
 
   # four distinct weights are named
   four <- draw(c(0.02, 0.04, rep(0.1, 6), 0.22, 0.22))
@@ -1146,18 +1146,18 @@ test_that("run_round_one() hands back a real chi, so nothing is derived", {
   r <- run_round_one(altmext_splits$train)
 
   voinms <- c("power.o", "effect_size.o", "n.o", "p_value.o", "replicate")
-  train <- altmext_splits$train[, voinms]
+  trn <- altmext_splits$train[, voinms]
   h1 <- rpart::rpart(
     replicate ~ .,
-    data = train,
+    data = trn,
     method = "class",
     maxdepth = 1,
     maxsurrogate = 0,
     weights = r$d1
   )
-  y_retro <- predict(h1, newdata = train, type = "class")
+  y_rtr <- predict(h1, newdata = trn, type = "class")
 
-  expect_identical(r$chi == -1, unname(y_retro != train$replicate))
+  expect_identical(r$chi == -1, unname(y_rtr != trn$replicate))
   expect_true(all(r$chi %in% c(-1, 1)))
 })
 
@@ -1183,74 +1183,74 @@ test_that("the mark follows marked_eta, whatever the reader sets", {
   on.exit(grDevices::dev.off(), add = TRUE)
 
   voinms <- c("power.o", "effect_size.o", "n.o", "p_value.o", "replicate")
-  train <- altmext_splits$train[, voinms]
-  y <- train$replicate
-  d1 <- rep(1, nrow(train)) / nrow(train)
+  trn <- altmext_splits$train[, voinms]
+  y <- trn$replicate
+  d1 <- rep(1, nrow(trn)) / nrow(trn)
   h1 <- rpart::rpart(
     replicate ~ .,
-    data = train,
+    data = trn,
     method = "class",
     maxdepth = 1,
     weights = d1
   )
-  y_retro <- predict(h1, newdata = train, type = "class")
-  perf <- sum(d1 * (y_retro == y))
-  epsilon <- 1 - perf
+  y_rtr <- predict(h1, newdata = trn, type = "class")
+  perf <- sum(d1 * (y_rtr == y))
+  eps <- 1 - perf
 
   # 0.75 is deliberately not one of the drawn curves: the mark still belongs to
   # it, it simply sits between two of them
   for (e in c(1, 0.5, 0.1, 0.75)) {
     m <- tutplot_modelweight(marked_perf = perf, marked_eta = e)
-    expect_equal(m$alpha, 1 / 2 * log(perf / epsilon) * e)
+    expect_equal(m$alpha, 1 / 2 * log(perf / eps) * e)
   }
 
   # the regression this fixes: omitting marked_eta pins the mark to eta[1], so a
   # reader who changes eta in Listing 22 would see a crosshair that lies
   pinned <- tutplot_modelweight(marked_perf = perf)$alpha
-  expect_equal(pinned, 1 / 2 * log(perf / epsilon) * 1)
+  expect_equal(pinned, 1 / 2 * log(perf / eps) * 1)
   expect_false(isTRUE(all.equal(
     pinned,
-    1 / 2 * log(perf / epsilon) * 0.5
+    1 / 2 * log(perf / eps) * 0.5
   )))
 })
 
 # ---- the bare calls draw the tutorial's Figures 6 to 8 ----------------------
 
-# Listings 17 to 23 and Figure 7's `alpha_int`, as the tutorial script runs
+# Listings 17 to 23 and Figure 7's `alp_int`, as the tutorial script runs
 # them on the shipped training set
 reproduce_round_one <- function() {
-  train <- altmext_splits$train
-  pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
-  out_nme <- "replicate"
-  voi_nms <- c(pred_nms, out_nme)
-  y_train <- train[, out_nme]
-  m <- nrow(train)
+  trn <- altmext_splits$train
+  x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+  y_nm <- "replicate"
+  voi_nms <- c(x_nms, y_nm)
+  y_trn <- trn[, y_nm]
+  m <- nrow(trn)
   D1 <- rep(1, m) / m
   h1 <- rpart::rpart(
     replicate ~ .,
-    data = train[, voi_nms],
+    data = trn[, voi_nms],
     method = "class",
     maxdepth = 1,
     parms = list(split = "gini"),
     weights = D1
   )
-  y_retro <- predict(h1, newdata = train[, pred_nms], type = "class")
-  perf <- sum(D1 * (y_retro == y_train))
-  epsilon <- 1 - perf
+  y_rtr <- predict(h1, newdata = trn[, x_nms], type = "class")
+  perf <- sum(D1 * (y_rtr == y_trn))
+  eps <- 1 - perf
   eta <- 1
-  alpha1 <- 0.5 * log(perf / epsilon) * eta
-  chi1 <- (y_retro == y_train) * 1 + (y_retro != y_train) * -1
-  D2_raw <- D1 * exp(-alpha1 * chi1)
+  alp1 <- 0.5 * log(perf / eps) * eta
+  chi1 <- (y_rtr == y_trn) * 1 + (y_rtr != y_trn) * -1
+  D2_raw <- D1 * exp(-alp1 * chi1)
   Z1 <- sum(D2_raw)
   D2 <- D2_raw / Z1
-  alpha_int <- c(0.7, round(alpha1, 3), 0.3)
+  alp_int <- c(0.7, round(alp1, 3), 0.3)
   list(
     D1 = D1,
     D2 = D2,
     chi1 = chi1,
     perf = perf,
-    alpha1 = alpha1,
-    alpha_int = alpha_int
+    alpha1 = alp1,
+    alpha_int = alp_int
   )
 }
 
@@ -1465,11 +1465,11 @@ test_that("tutplot_boundary() takes either learner, and writes no file", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
 
-  train <- altmext_splits$train
+  trn <- altmext_splits$train
   before <- list.files(".", pattern = "\\.pdf$")
 
   # a single stump: two leaves, so the score takes exactly two values
-  one <- tutplot_boundary(stump(), data = train, resolution = 40)
+  one <- tutplot_boundary(stump(), data = trn, resolution = 40)
   expect_identical(one$features, c("power.o", "n.o"))
   expect_identical(dim(one$z), c(40L, 40L))
   expect_length(unique(as.vector(one$z)), 2L)
@@ -1478,12 +1478,12 @@ test_that("tutplot_boundary() takes either learner, and writes no file", {
   # because this is about the wrapper, not about boosting
   ens <- rpart::rpart(
     replicate ~ .,
-    data = train[, c("power.o", "n.o", "replicate")],
+    data = trn[, c("power.o", "n.o", "replicate")],
     maxdepth = 1,
     model = TRUE
   ) |>
     adaboost(n_iter = 20, eta = 1, verbose = FALSE, check_inputs = FALSE)
-  many <- tutplot_boundary(ens, data = train, resolution = 40)
+  many <- tutplot_boundary(ens, data = trn, resolution = 40)
   expect_identical(many$features, c("power.o", "n.o"))
   expect_gt(length(unique(as.vector(many$z))), 2L)
 
@@ -1507,13 +1507,13 @@ test_that("tutplot_boundary() names the classes in title case", {
   skip_if_not(nzchar(Sys.which("pdftotext")), "pdftotext not available")
   paths <- replicate(4, tempfile(fileext = ".pdf"))
   on.exit(unlink(paths), add = TRUE)
-  train <- altmext_splits$train
+  trn <- altmext_splits$train
 
   # the color bar's ends, then the class legend
-  tutplot_boundary(stump(), data = train, resolution = 20, file = paths[1])
+  tutplot_boundary(stump(), data = trn, resolution = 20, file = paths[1])
   tutplot_boundary(
     stump(),
-    data = train,
+    data = trn,
     resolution = 20,
     shade = "class",
     file = paths[2]
@@ -1528,7 +1528,7 @@ test_that("tutplot_boundary() names the classes in title case", {
   # without the outcome in `data`, the bar falls back to its own names
   tutplot_boundary(
     stump(),
-    data = train[, c("power.o", "n.o")],
+    data = trn[, c("power.o", "n.o")],
     resolution = 20,
     file = paths[3]
   )
@@ -1548,7 +1548,7 @@ test_that("tutplot_boundary() names the classes in title case", {
   # axis labels the caller passes are drawn as given
   tutplot_boundary(
     stump(),
-    data = train,
+    data = trn,
     resolution = 20,
     xlab = "Power",
     ylab = "Sample Size",
@@ -1567,17 +1567,17 @@ test_that("tutplot_boundary() draws no key for misclassified points", {
   skip_if_not(nzchar(Sys.which("pdftotext")), "pdftotext not available")
   paths <- replicate(2, tempfile(fileext = ".pdf"))
   on.exit(unlink(paths), add = TRUE)
-  train <- altmext_splits$train
+  trn <- altmext_splits$train
 
   flawed <- tutplot_boundary(
     stump(),
-    data = train,
+    data = trn,
     resolution = 20,
     file = paths[1]
   )
   tutplot_boundary(
     stump(),
-    data = train,
+    data = trn,
     resolution = 20,
     shade = "class",
     file = paths[2]
@@ -1602,19 +1602,19 @@ test_that("only the color bar marks the boundary", {
   skip_if_not(nzchar(Sys.which("pdftotext")), "pdftotext not available")
   paths <- replicate(3, tempfile(fileext = ".pdf"))
   on.exit(unlink(paths), add = TRUE)
-  train <- altmext_splits$train
+  trn <- altmext_splits$train
 
-  tutplot_boundary(stump(), data = train, resolution = 20, file = paths[1])
+  tutplot_boundary(stump(), data = trn, resolution = 20, file = paths[1])
   tutplot_boundary(
     stump(),
-    data = train,
+    data = trn,
     resolution = 20,
     shade = "class",
     file = paths[2]
   )
   tutplot_boundary(
     stump(),
-    data = train,
+    data = trn,
     resolution = 20,
     add_colorbar = FALSE,
     file = paths[3]
@@ -1693,18 +1693,18 @@ test_that("tutplot_logoscheme() equal blocks hide what proportional ones show", 
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
 
-  prop <- tutplot_logoscheme(drop_holz()$pid, proportional = TRUE)
+  prp <- tutplot_logoscheme(drop_holz()$pid, proportional = TRUE)
   flat <- tutplot_logoscheme(drop_holz()$pid, proportional = FALSE)
 
   expect_equal(flat$heights, rep(1 / flat$k, flat$k))
-  expect_false(isTRUE(all.equal(prop$heights, flat$heights)))
+  expect_false(isTRUE(all.equal(prp$heights, flat$heights)))
   # the counts are the same either way; only the drawing differs
-  expect_identical(prop$n, flat$n)
+  expect_identical(prp$n, flat$n)
 
   # the fact the proportional variant exists to show: one fold holds out more
   # than it trains on
-  tot <- sum(prop$n)
-  expect_true(any(prop$n > tot - prop$n))
+  tot <- sum(prp$n)
+  expect_true(any(prp$n > tot - prp$n))
 })
 
 test_that("tutplot_logoscheme() keeps thin projects tall enough to label", {
@@ -1776,7 +1776,7 @@ test_that("Figure 1's first column draws each project as its test box does", {
   expect_length(first, length(paper))
   expect_identical(read_fill(first), colors)
   # project j's test box: column j, row j, above the performance boxes
-  test_boxes <- lapply(seq_along(paper), function(j) {
+  tst_boxes <- lapply(seq_along(paper), function(j) {
     column <- Filter(
       function(call) {
         min(call[[2]]) > j - 0.5 &&
@@ -1787,21 +1787,21 @@ test_that("Figure 1's first column draws each project as its test box does", {
     )
     column[[j]]
   })
-  expect_identical(read_fill(first), read_fill(test_boxes))
+  expect_identical(read_fill(first), read_fill(tst_boxes))
 
   # each name in its test box's ink, so a dark fill gets white letters
   read_ink <- function(calls) vapply(calls, \(call) call[[9]], character(1))
   texts <- find_calls(drawn$calls, "C_text")
-  names_drawn <- Filter(\(call) identical(call[[2]]$x, -0.07), texts)
+  nms_drawn <- Filter(\(call) identical(call[[2]]$x, -0.07), texts)
   expect_identical(
-    vapply(names_drawn, \(call) call[[3]], character(1)),
+    vapply(nms_drawn, \(call) call[[3]], character(1)),
     toupper(paper)
   )
-  test_labels <- Filter(\(call) identical(call[[3]], "Test"), texts)
-  expect_identical(read_ink(names_drawn), read_ink(test_labels))
-  expect_identical(read_ink(names_drawn), choose_ink(colors))
+  tst_labels <- Filter(\(call) identical(call[[3]], "Test"), texts)
+  expect_identical(read_ink(nms_drawn), read_ink(tst_labels))
+  expect_identical(read_ink(nms_drawn), choose_ink(colors))
   # the paper's six colors need both inks
-  expect_setequal(read_ink(names_drawn), c("white", "grey15"))
+  expect_setequal(read_ink(nms_drawn), c("white", "grey15"))
 })
 
 test_that("draw_roundrect() keeps its corners circular on any panel", {

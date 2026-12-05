@@ -68,20 +68,20 @@ Name the predictors and the outcome, and keep only these columns.
 
 ```{r listing-3}
 # Reviewer metrics (names)
-pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
 
 # Outcome variable (name)
-out_nme <- "replicate"
+y_nm <- "replicate"
 
 # Variables of interest (names)
-voi_nms <- c(pred_nms, out_nme)
+voi_nms <- c(x_nms, y_nm)
 
 # Shorten 'altmext'
 df <- altmext
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- Snake_case names (`pred_nms`, `out_nme`, `voi_nms`); `altmext`.
+- Snake_case names (`x_nms`, `y_nm`, `voi_nms`); `altmext`.
 :::
 
 # Module 1: Data Splitting
@@ -95,34 +95,34 @@ Split the data 70/30 at random.
 set.seed(112)
 
 # Split proportion
-prop_train <- 0.7
+prp_trn <- 0.7
 
 # Number of effects
 n_fx <- nrow(df)
 
 # Number of training samples
-n_train <- round(n_fx * prop_train)
+n_trn <- round(n_fx * prp_trn)
 
 # Row positions
 fx_seq <- seq_len(n_fx)
 
 # Sample from sequence
-fx_smpl <- sample(fx_seq, n_train)
+fx_smpl <- sample(fx_seq, n_trn)
 
 # Inclusion indicator
-train_ind <- fx_seq %in% fx_smpl
+trn_ind <- fx_seq %in% fx_smpl
 
 # Training set
-train <- df[train_ind, ]
+trn <- df[trn_ind, ]
 
 # Test set (the rest)
-test <- df[!train_ind, ]
+tst <- df[!trn_ind, ]
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- A logical inclusion indicator (`train_ind`) instead of negative indexing (`train_idx`).
-- `prop_train` instead of `prop`.
-- The rest is the test set (`test`), not `testvalid`.
+- A logical inclusion indicator (`trn_ind`) instead of negative indexing (`train_idx`).
+- `prp_trn` instead of `prop`.
+- The rest is the test set (`tst`), not `testvalid`.
 :::
 
 #### Listing 5
@@ -134,27 +134,27 @@ Split the data 70/15/15 at random in one pass.
 set.seed(112)
 
 # Split proportions (of all effects)
-prop <- c(train = 0.7, valid = 0.15, test = 0.15)
+prp <- c(train = 0.7, valid = 0.15, test = 0.15)
 
 # Set sizes
-n <- round(n_fx * prop)
+n <- round(n_fx * prp)
 
 # Training sample and inclusion indicator
-train_smpl <- sample(fx_seq, n[["train"]])
-train_ind <- fx_seq %in% train_smpl
+trn_smpl <- sample(fx_seq, n[["train"]])
+trn_ind <- fx_seq %in% trn_smpl
 
 # Validation sample and inclusion indicator
-valid_smpl <- sample(fx_seq[!train_ind], n[["valid"]])
-valid_ind <- fx_seq %in% valid_smpl
+vld_smpl <- sample(fx_seq[!trn_ind], n[["valid"]])
+vld_ind <- fx_seq %in% vld_smpl
 
 # Training set
-train <- df[train_ind, ]
+trn <- df[trn_ind, ]
 
 # Validation set
-valid <- df[valid_ind, ]
+vld <- df[vld_ind, ]
 
 # Test set (the rest)
-test <- df[!train_ind & !valid_ind, ]
+tst <- df[!trn_ind & !vld_ind, ]
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -162,7 +162,7 @@ All three proportions refer to the whole dataset, so `0.15` means 15% of all 202
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- One pass with `prop <- c(train = 0.7, valid = 0.15, test = 0.15)`, instead of a second step with `prop <- 0.5` on `testvalid` (15 percent of the whole is half of the remaining 30 percent).
+- One pass with `prp <- c(train = 0.7, valid = 0.15, test = 0.15)`, instead of a second step with `prop <- 0.5` on `testvalid` (15 percent of the whole is half of the remaining 30 percent).
 :::
 
 #### Listing 6
@@ -171,16 +171,17 @@ Compare the outcome's balance in the full data and in the held-out set.
 
 ```{r listing-6}
 # Frequency tables
-tbl_orig <- table(df$replicate)
-tbl_out <- table(df$replicate[!train_ind])
+tbl_org <- table(df$replicate)
+tbl_rst <- table(df$replicate[!trn_ind])
 
 # Relative frequencies
-proportions(tbl_orig)
-proportions(tbl_out)
+proportions(tbl_org)
+proportions(tbl_rst)
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- The held-out set via `!train_ind` (`tbl_out`), instead of `testvalid` (`tbl_testvalid`).
+- The held-out set via `!trn_ind` (`tbl_rst`), instead of `testvalid` (`tbl_testvalid`).
+- `tbl_org` instead of `tbl_orig`.
 :::
 
 #### Listing 7
@@ -192,22 +193,22 @@ Split the data 70/30, stratified by the outcome.
 set.seed(112)
 
 # Split proportion
-prop_train <- 0.7
+prp_trn <- 0.7
 
 # Partition data based on outcome
-set_split <- split(df, df$replicate)
+set_splt <- split(df, df$replicate)
 
 # Number of training samples per stratum
-n_train <- lapply(set_split, \(set) round(nrow(set) * prop_train))
+n_trn <- lapply(set_splt, \(set) round(nrow(set) * prp_trn))
 
 # Training sample per stratum
-train_smpl <- mapply(\(set, n) sample(set$eid, n), set_split, n_train)
+trn_smpl <- mapply(\(set, n) sample(set$eid, n), set_splt, n_trn)
 
 # Inclusion indicator
-train_ind <- df$eid %in% unlist(train_smpl)
+trn_ind <- df$eid %in% unlist(trn_smpl)
 
 # Combined sets
-split_strat_diy <- list(train = df[train_ind, ], test = df[!train_ind, ])
+splt_strt_diy <- list(train = df[trn_ind, ], test = df[!trn_ind, ])
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -216,8 +217,8 @@ split_strat_diy <- list(train = df[train_ind, ], test = df[!train_ind, ])
 
 ::: {.callout-important title="Changed since submission"}
 - Lambdas (`\(set)`) instead of `function(set)`, and `set$eid` instead of `set[, "eid"]`.
-- `train_smpl` and `train_ind` instead of `strat_idx` and `train_idx`.
-- Returns the list `split_strat_diy` (train, test) instead of `train` and `testvalid`.
+- `trn_smpl` and `trn_ind` instead of `strat_idx` and `train_idx`.
+- Returns the list `splt_strt_diy` (train, test) instead of `train` and `testvalid`.
 :::
 
 #### Listing 8
@@ -229,39 +230,39 @@ Split the data 70/15/15, stratified by the outcome.
 set.seed(112)
 
 # Split proportions (of all effects)
-prop <- c(train = 0.7, valid = 0.15, test = 0.15)
+prp <- c(train = 0.7, valid = 0.15, test = 0.15)
 
 # Partition data based on outcome
-set_split <- split(df, df$replicate)
+set_splt <- split(df, df$replicate)
 
 # Set sizes per stratum
-n_train <- lapply(set_split, \(set) round(nrow(set) * prop[["train"]]))
-n_valid <- lapply(set_split, \(set) round(nrow(set) * prop[["valid"]]))
+n_trn <- lapply(set_splt, \(set) round(nrow(set) * prp[["train"]]))
+n_vld <- lapply(set_splt, \(set) round(nrow(set) * prp[["valid"]]))
 
 # Training sample per stratum
-train_smpl <- mapply(\(set, n) sample(set$eid, n), set_split, n_train)
-train_eid <- unlist(train_smpl)
-train_ind <- df$eid %in% train_eid
+trn_smpl <- mapply(\(set, n) sample(set$eid, n), set_splt, n_trn)
+trn_eid <- unlist(trn_smpl)
+trn_ind <- df$eid %in% trn_eid
 
 # Validation sample per stratum, from the rest
-valid_smpl <- mapply(
-  \(set, n) sample(setdiff(set$eid, train_eid), n),
-  set_split,
-  n_valid
+vld_smpl <- mapply(
+  \(set, n) sample(setdiff(set$eid, trn_eid), n),
+  set_splt,
+  n_vld
 )
-valid_ind <- df$eid %in% unlist(valid_smpl)
+vld_ind <- df$eid %in% unlist(vld_smpl)
 
 # Combined sets
-split_strat_diy <- list(
-  train = df[train_ind, ],
-  valid = df[valid_ind, ],
-  test = df[!train_ind & !valid_ind, ]
+splt_strt_diy <- list(
+  train = df[trn_ind, ],
+  valid = df[vld_ind, ],
+  test = df[!trn_ind & !vld_ind, ]
 )
 ```
 
 ::: {.callout-important title="Changed since submission"}
 - One pass from the whole data: both set sizes per stratum count from all effects, and the validation sample is drawn from what the training sample left.
-- Returns the list `split_strat_diy` (train, valid, test) instead of separate sets.
+- Returns the list `splt_strt_diy` (train, valid, test) instead of separate sets.
 - Lambdas and `set$eid`, as in Listing 7.
 :::
 
@@ -272,14 +273,14 @@ Do both splits with adatutor.
 ```{r listing-9}
 # Simple random split (two way)
 set.seed(112)
-split_rnd <- partition(df, prop = 0.7)
+splt_rnd <- partition(df, prop = 0.7)
 
 # Stratified split (three way)
 set.seed(112)
-split_strat <- partition(df, prop = c(0.7, 0.15, 0.15), strata = "replicate")
+splt_strt <- partition(df, prop = c(0.7, 0.15, 0.15), strata = "replicate")
 
 # Verification
-mapply(identical, split_strat_diy, split_strat)
+mapply(identical, splt_strt_diy, splt_strt)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -290,7 +291,6 @@ For applied work, we recommend `partition()` over the code of Listings 4 to 8. `
 - `partition()` replaces `random_split()` and `stratified_split()`.
 - The stratified split is now 70/15/15, with a check against Listing 8.
 :::
-
 
 #### Figure 1 
 
@@ -316,9 +316,9 @@ Restore the stratified split from the package.
 data(altmext_splits)
 
 # The split used before LOGO-CV takes over
-train <- altmext_splits$train
-valid <- altmext_splits$valid
-test <- altmext_splits$test
+trn <- altmext_splits$train
+vld <- altmext_splits$valid
+tst <- altmext_splits$test
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -338,17 +338,17 @@ Tabulate the outcome on both sides of the power cut.
 
 ```{r listing-11}
 # Condition for the split
-split_cond <- train$power.o < 0.927
+splt_cnd <- trn$power.o < 0.927
 
 # Study effects with power.o < 0.927
-table(train$replicate[split_cond])
+table(trn$replicate[splt_cnd])
 
 # Study effects with power.o >= 0.927
-table(train$replicate[!split_cond])
+table(trn$replicate[!splt_cnd])
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- The cut is 0.927 on `altmext` (0.9305 on `altmejd`); `split_cond` instead of `splitcond`.
+- The cut is 0.927 on `altmext` (0.9305 on `altmejd`); `splt_cnd` instead of `splitcond`.
 :::
 
 #### Listing 12
@@ -357,9 +357,9 @@ Set the tree's hyperparameters and fit it to the training data.
 
 ```{r listing-12}
 # Fit classification stump
-cstump <- rpart::rpart(
+cstp <- rpart::rpart(
   replicate ~ power.o + n.o,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   # Classification tree
   method = "class",
   # Maximum depth
@@ -384,7 +384,7 @@ A classification tree of depth one or, equivalently, a classification stump. The
 ```{r figure-2}
 # The stump of Listing 12, as a tree
 tutplot_cstump(
-  cstump,
+  cstp,
   extra = 102,
   labels = c(power.o = "Power", n.o = "Sample Size")
 )
@@ -402,10 +402,10 @@ Plot the fitted stump.
 
 ```{r listing-13}
 # Color-blind palette
-sty <- viridis_tree(cstump)
+sty <- viridis_tree(cstp)
 
 # Visualize classification stump
-cstump |>
+cstp |>
   rpart.plot::rpart.plot(
     extra = 102,
     digits = 4,
@@ -429,8 +429,8 @@ The decision boundary of a classification stump. The x-axis shows the power of t
 ```{r figure-3}
 # The stump of Listing 12, as the boundary it draws
 tutplot_boundary(
-  cstump,
-  data = train,
+  cstp,
+  data = trn,
   xlab = "Power",
   ylab = "Sample Size"
 )
@@ -461,25 +461,27 @@ Calculate the midpoints between adjacent power values and locate the split value
 
 ```{r listing-14}
 # Sorted vector
-power_srt <- sort(train$power.o)
+pwr_srt <- sort(trn$power.o)
 
 # Adjacent means
-adjmeans <- (power_srt[-1] + power_srt[-length(power_srt)]) / 2
+cuts <- (pwr_srt[-1] + pwr_srt[-length(pwr_srt)]) / 2
 
 # Find position of value '0.927'
-which(round(adjmeans, 4) == 0.927)
+which(round(cuts, 4) == 0.927)
 ```
 
 ::: {.callout-important title="Changed since submission"}
 - Because of the new data, the cut is 0.927, at position 89 (submitted: 0.9305).
+- `cuts` instead of `adjmeans`; the comment "Adjacent means" stays.
+- `pwr_srt` instead of `power_srt`.
 :::
 
 ```{r gini-byhand}
 # Gini impurity of the two leaves and of the split, from the counts in Figure 2
 gini <- function(p) 1 - (p^2 + (1 - p)^2)
-gini_left <- gini(27 / 89)
-gini_right <- gini(40 / 52)
-(89 * gini_left + 52 * gini_right) / 141
+gini_lft <- gini(27 / 89)
+gini_rgt <- gini(40 / 52)
+(89 * gini_lft + 52 * gini_rgt) / 141
 ```
 
 ::: {.callout-note title="Check in tutorial"}
@@ -492,15 +494,15 @@ Fit the stump with equal weights, stated explicitly.
 
 ```{r listing-15}
 # Number of rows
-m <- nrow(train)
+m <- nrow(trn)
 
 # Equal weight to each observation
 D <- rep(1, m) / m
 
 # Fit classification stump
-cstump_eq <- rpart::rpart(
+cstp_eq <- rpart::rpart(
   replicate ~ power.o + n.o,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   method = "class",
   maxdepth = 1,
   # Equal weights
@@ -508,8 +510,8 @@ cstump_eq <- rpart::rpart(
 )
 
 # Visualize
-sty <- viridis_tree(cstump_eq)
-cstump_eq |>
+sty <- viridis_tree(cstp_eq)
+cstp_eq |>
   rpart.plot::rpart.plot(
     extra = 100,
     digits = 4,
@@ -519,7 +521,7 @@ cstump_eq |>
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- Two predictors, as in Listing 12; `cstump_eq` instead of overwriting `cstump`.
+- Two predictors, as in Listing 12; `cstp_eq` instead of overwriting `cstump`.
 - `weights = D`: the submitted `weight = D` relied on partial argument matching.
 - `rpart::rpart()`, `rpart.plot::rpart.plot()` and `viridis_tree()` instead of `library()` calls and `box.palette = "BuGy"`.
 :::
@@ -539,9 +541,9 @@ D_raw <- runif(m)
 D <- D_raw / sum(D_raw)
 
 # Fit classification stump
-cstump_ast <- rpart::rpart(
+cstp_ast <- rpart::rpart(
   replicate ~ power.o + n.o,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   method = "class",
   maxdepth = 1,
   # Random weights
@@ -549,8 +551,8 @@ cstump_ast <- rpart::rpart(
 )
 
 # Visualize
-sty <- viridis_tree(cstump_ast)
-cstump_ast |>
+sty <- viridis_tree(cstp_ast)
+cstp_ast |>
   rpart.plot::rpart.plot(
     extra = 100,
     digits = 4,
@@ -568,7 +570,7 @@ The paragraph before `lst:sensitive` says that with random weights "a different 
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- `runif(m)` instead of `runif(107)`: the literal breaks whenever `train` has another size, the likely cause of the error in R2.C5. Module 1 now ends by restoring `altmext_splits`, so `train` is the same for every reader.
+- `runif(m)` instead of `runif(107)`: the literal breaks whenever `trn` has another size, the likely cause of the error in R2.C5. Module 1 now ends by restoring `altmext_splits`, so `trn` is the same for every reader.
 - Two predictors, as in Listing 12; `weights = D` (submitted: `weight = D`).
 :::
 
@@ -579,7 +581,7 @@ A classification stump fitted with normalized random weights. As in Figure 2, th
 ```{r figure-5}
 # The stump of Listing 16
 tutplot_cstump(
-  cstump_ast,
+  cstp_ast,
   extra = 100,
   labels = c(power.o = "Power", n.o = "Sample Size")
 )
@@ -591,7 +593,7 @@ tutplot_cstump(
 :::
 
 ##### TODO: Moving beyond classification stump Add trees 
-A stump splits the data once. A deeper classification tree repeats this step: it splits each of the two groups again, by the same rule, using only the study effects in that group. A tree of depth 2 thus asks up to two questions in a row and ends in up to four leaves. A tree of depth 3 asks up to three. In rpart() [@rpart], the argument maxdepth sets how often the tree may split in a row. We continue with stumps, the classic weak learner for AdaBoost, (easier to understand and implement) but challenge this assumption, returning to tree depth as a hyperparameter in Module 7. Appendix B grows such a tree by hand, one question at a time.
+A stump splits the data once. A deeper classification tree repeats this step: it splits each of the two groups again, by the same rule, using only the study effects in that group. A tree of depth 2 thus asks up to two questions in a row and ends in up to four leaves. A tree of depth 3 asks up to three. In rpart(), the argument maxdepth sets how often the tree may split in a row. We continue with stumps, the classic weak learner for AdaBoost, (easier to understand and implement) but challenge this assumption, returning to tree depth as a hyperparameter in Module 7. Appendix B grows such a tree by hand, one question at a time.
 (1) Add a code with maxdepth 2
 (2) Add code for plot 
 (3) Add a tutplot?
@@ -609,25 +611,25 @@ Set up the algorithm's inputs: predictors, outcome, and hyperparameters.
 
 ```{r listing-17}
 # Predictors and outcome (names)
-pred_nms
-out_nme
+x_nms
+y_nm
 
 # Predictor matrix
-x_train <- train[, pred_nms]
+x_trn <- trn[, x_nms]
 
 # Outcome vector
-y_train <- train[, out_nme]
+y_trn <- trn[, y_nm]
 
 # Indices
 i <- 1
-m <- nrow(train)
+m <- nrow(trn)
 
 # i-th row or element
-x_train[i, ]
-y_train[i]
+x_trn[i, ]
+y_trn[i]
 
 # i-th to m-th row (i.e., all)
-cbind(x_train, y_train)[i:m, ]
+cbind(x_trn, y_trn)[i:m, ]
 ```
 
 ::: {.callout-note title="Check in tutorial"}
@@ -635,7 +637,7 @@ The prose cites line numbers for Listings 17 (Line 2; Lines 4 and 6), 20 (Lines 
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- `pred_nms` and `out_nme` (`prednms`, `outnme`); one statement per line instead of `;`.
+- `x_nms` and `y_nm` (`prednms`, `outnme`); one statement per line instead of `;`.
 :::
 
 #### Listing 18
@@ -655,7 +657,7 @@ Fit a stump with the initial weights.
 # Fit classification stump with the initialization weights
 h1 <- rpart::rpart(
   replicate ~ .,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   method = "class",
   maxdepth = 1,
   parms = list(split = "gini"),
@@ -674,14 +676,14 @@ Calculate the stump's error.
 
 ```{r listing-20}
 # Retrodictions (training data)
-y_retro <- predict(h1, newdata = train[, pred_nms], type = "class")
+y_rtr <- predict(h1, newdata = trn[, x_nms], type = "class")
 
 # Retrodictive error
-epsilon <- sum(D1 * (y_retro != y_train))
+eps <- sum(D1 * (y_rtr != y_trn))
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- `y_retro` (`yretro`); `newdata = train[, pred_nms]` (`voinms`), as in Listing 24 and Module 5.
+- `y_rtr` (`yretro`); `newdata = trn[, x_nms]` (`voinms`), as in Listing 24 and Module 5.
 :::
 
 #### Listing 21
@@ -690,10 +692,10 @@ Calculate the stump's weighted performance and error.
 
 ```{r listing-21}
 # Retrodictive performance
-perf <- sum(D1 * (y_retro == y_train))
+perf <- sum(D1 * (y_rtr == y_trn))
 
 # Retrodictive error
-epsilon <- 1 - perf
+eps <- 1 - perf
 ```
 
 #### Listing 22
@@ -705,7 +707,7 @@ Calculate the stump's model weight at a learning rate of 1.
 eta <- 1
 
 # Model weight
-alpha1 <- 0.5 * log(perf / epsilon) * eta
+alp1 <- 0.5 * log(perf / eps) * eta
 ```
 
 ::: {.callout-important title="Changed since submission"}
@@ -735,10 +737,10 @@ Calculate the update factor for the weights.
 
 ```{r listing-23}
 # Indicator trick
-chi1 <- (y_retro == y_train) * 1 + (y_retro != y_train) * -1
+chi1 <- (y_rtr == y_trn) * 1 + (y_rtr != y_trn) * -1
 
 # Unnormalized weights
-D2_raw <- D1 * exp(-alpha1 * chi1)
+D2_raw <- D1 * exp(-alp1 * chi1)
 
 # Normalization constant
 Z1 <- sum(D2_raw)
@@ -752,7 +754,7 @@ The algorithm box (Step 4, `adatutorial.tex` l. 2147–2148) defines $Z_t = \sum
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- `y_retro` (`yretro`).
+- `y_rtr` (`yretro`).
 :::
 
 #### Figure 7
@@ -761,10 +763,10 @@ The update factor ($e^{-\alpha_t\chi_t}$) by classification result, for three mo
 
 ```{r figure-7}
 # Three model weights: a heavier one, the first stump's, a lighter one
-alpha_int <- c(0.7, round(alpha1, 3), 0.3)
+alp_int <- c(0.7, round(alp1, 3), 0.3)
 
 # Visualize
-tutplot_updatefactor(alpha = alpha_int)
+tutplot_updatefactor(alpha = alp_int)
 ```
 
 ::: {.callout-important title="Changed since submission"}
@@ -809,18 +811,18 @@ D <- rep(1, m) / m
 for (t in seq_len(n_tree)) {
   h <- rpart::rpart(
     replicate ~ .,
-    data = train[, voi_nms],
+    data = trn[, voi_nms],
     method = "class",
     maxdepth = 1,
     weights = D
   )
-  y_retro <- predict(h, newdata = train[, pred_nms], type = "class")
-  epsilon <- sum(D * (y_retro != y_train))
-  alpha <- 0.5 * log((1 - epsilon) / epsilon) * eta
-  chi <- (y_retro == y_train) * 1 + (y_retro != y_train) * -1
-  D_raw <- D * exp(-alpha * chi)
+  y_rtr <- predict(h, newdata = trn[, x_nms], type = "class")
+  eps <- sum(D * (y_rtr != y_trn))
+  alp <- 0.5 * log((1 - eps) / eps) * eta
+  chi <- (y_rtr == y_trn) * 1 + (y_rtr != y_trn) * -1
+  D_raw <- D * exp(-alp * chi)
   D <- D_raw / sum(D_raw)
-  ada_diy[[t]] <- list(h = h, alpha = alpha)
+  ada_diy[[t]] <- list(h = h, alpha = alp)
 }
 names(ada_diy) <- paste0("t", seq_len(n_tree))
 
@@ -834,8 +836,8 @@ Numbers to regenerate in Module 3's prose: 107 → 141 (three times in the Initi
 
 ::: {.callout-important title="Changed since submission"}
 - `n_tree` instead of `T`, which is R's alias of `TRUE`; `ada_diy` instead of `fit`.
-- `epsilon` and `alpha` instead of `e` and `a`: the names of Listings 20 to 23 and the symbols of the equations; `list(h = h, alpha = alpha)`.
-- `maxdepth = 1` passed directly (no `treehypar`); `rpart::rpart()`; `predict(h, ...)` without `object =`; parentheses around `D * exp(-alpha * chi)` dropped.
+- `eps` and `alp` instead of `e` and `a`: the names of Listings 20 to 23 and the symbols of the equations; `list(h = h, alpha = alp)`.
+- `maxdepth = 1` passed directly (no `treehypar`); `rpart::rpart()`; `predict(h, ...)` without `object =`; parentheses around `D * exp(-alp * chi)` dropped.
 - Runtime: about 3 seconds, not "about a minute" (caption).
 :::
 
@@ -847,7 +849,7 @@ Fit the same ensemble with adatutor.
 # The same stump, fitted without weights: adaboost() sets its own
 ada_fit <- rpart::rpart(
   replicate ~ .,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   method = "class",
   maxdepth = 1,
   parms = list(split = "gini"),
@@ -895,19 +897,19 @@ Compute each predictor's relative importance from the boosted stumps.
 
 ```{r importance-diy}
 # One entry per predictor, starting at zero
-imp_diy <- setNames(numeric(length(pred_nms)), pred_nms)
+imp_diy <- setNames(numeric(length(x_nms)), x_nms)
 
 # Loop through stumps
 for (t in seq_along(ada_fit)) {
   h <- ada_fit[[t]]$h
   # The predictor at the root: the one the stump splits on
-  pred_nme <- h$frame$var[1]
+  x_nm <- h$frame$var[1]
   # A stump that does not split has a leaf at the root: skip it
-  if (pred_nme == "<leaf>") {
+  if (x_nm == "<leaf>") {
     next
   }
   # Add the stump's model weight to its predictor
-  imp_diy[pred_nme] <- imp_diy[pred_nme] + ada_fit[[t]]$alpha
+  imp_diy[x_nm] <- imp_diy[x_nm] + ada_fit[[t]]$alpha
 }
 
 # Relative importance: each predictor's share, in percent
@@ -918,7 +920,7 @@ sort(imp_diy, decreasing = TRUE)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-The listing starts with a named vector of zeros, one entry per predictor. The loop then adds each stump's model weight, `ada_fit[[t]]$alpha`, to the entry of the predictor the stump splits on. `rpart()` stores that predictor in `frame`, the tree's table of nodes. Its first row is the root, so for a stump, `frame$var[1]` is the predictor it splits on. A stump may also not split at all. Then `frame$var[1]` reads `<leaf>`, and `next` skips the stump; the box below explains why this happens. Finally, we divide by the total and multiply by 100, so the scores sum to 100 and read as percentages. With our training data, the p value of the original study takes about a third of the weight; power, sample size, and effect size share the rest almost evenly. The loop runs unchanged on the ensemble of Listing 24, because both fits store `h` and `alpha` per round.
+The listing starts with a named vector of zeros, one entry per predictor. The loop then adds each stump's model weight, `ada_fit[[t]]$alpha`, to the entry of the predictor the stump splits on. `rpart()` [@rpart] stores that predictor in `frame`, the tree's table of nodes. Its first row is the root, so for a stump, `frame$var[1]` is the predictor it splits on. A stump may also not split at all. Then `frame$var[1]` reads `<leaf>`, and `next` skips the stump; the box below explains why this happens. Finally, we divide by the total and multiply by 100, so the scores sum to 100 and read as percentages. With our training data, the p value of the original study takes about a third of the weight; power, sample size, and effect size share the rest almost evenly. The loop runs unchanged on the ensemble of Listing 24, because both fits store `h` and `alpha` per round.
 
 Footnote, at `ada_fit[[t]]$alpha`: The listings use `$` because most readers know it. In functions of their own, readers are better served by `[[` with the full name, for example `[["alpha"]]` instead of `$alpha`. `$` completes partial names silently, so a typo such as `$alph` still returns the model weight instead of an error; `[["alph"]]` returns `NULL`, which is easy to spot. The listing in the box on deeper trees uses this form.
 :::
@@ -985,14 +987,14 @@ tutplot_importance(
 # A depth-4 tree instead of a stump, boosted for ten rounds
 ada_deep <- rpart::rpart(
   replicate ~ .,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   method = "class",
   maxdepth = 4,
   model = TRUE
 ) |>
   adaboost(n_iter = 10, eta = 1)
 
-imp_deep <- setNames(numeric(length(pred_nms)), pred_nms)
+imp_deep <- setNames(numeric(length(x_nms)), x_nms)
 for (t in seq_along(ada_deep)) {
   h <- ada_deep[[t]][["h"]]
   # rpart's gain per predictor; NULL if the tree did not split
@@ -1001,8 +1003,8 @@ for (t in seq_along(ada_deep)) {
     next
   }
   # Split the tree's model weight across its predictors, by their gain
-  share <- ada_deep[[t]][["alpha"]] * (gain / sum(gain))
-  imp_deep[names(share)] <- imp_deep[names(share)] + share
+  shr <- ada_deep[[t]][["alpha"]] * (gain / sum(gain))
+  imp_deep[names(shr)] <- imp_deep[names(shr)] + shr
 }
 imp_deep <- imp_deep / sum(imp_deep) * 100
 sort(imp_deep, decreasing = TRUE)
@@ -1023,7 +1025,7 @@ Module 5 is carved from the submitted Module 3. It opens with the "Result" parag
 - Listing 25 walk-through: `fit` → `ada_fit`; `fit$t1$h` and `fit$t2$a` → `ada_fit$t1$h` and `ada_fit$t2$alpha`; "T = 1000" → `n_tree`; "(see Listing lst:loop)" → Listing 24; the line references (Lines 2 and 4, Line 6, Line 10) recomputed from the final listing.
 - Listing 26 prose: "replace Line 10" → the matrix product and the sign; the loop now verifies itself.
 - Comparison paragraph: "Blue dots in a blue region … gray triangle" → the Figure 3 palette and the margin surface; "the tree ensemble in Figure dboundary" is a typo for boundaryada; 500 → 1,000 trees, and the figure regenerates. Its closing sentences judge the boundary by eye ("improves the retrodictive performance … fewer misclassifications"); keep them as the forward pointer to Module 6.
-- Listing 28 prose: the swap is stated backwards ("replacing `test[, prednms]` with `train[, prednms]`"); the submitted "Line 2" was already wrong (line 2 is `y_test`); recompute from the final listing and name both in the letter; `outnme` → `out_nme`.
+- Listing 28 prose: the swap is stated backwards ("replacing `test[, prednms]` with `train[, prednms]`"); the submitted "Line 2" was already wrong (line 2 is `y_test`); recompute from the final listing and name both in the letter; `outnme` → `y_nm`.
 :::
 
 #### Listing 25
@@ -1035,29 +1037,29 @@ Generate the ensemble's retrodictions.
 h_fit <- lapply(ada_fit, "[[", "h")
 
 # Model weights
-alpha_fit <- sapply(ada_fit, "[[", "alpha")
+alp_fit <- sapply(ada_fit, "[[", "alpha")
 
 # Retrodictions from stumps
-y_retro_cstp <- sapply(
+y_rtr_cstp <- sapply(
   h_fit,
   predict,
-  newdata = train[, pred_nms],
+  newdata = trn[, x_nms],
   type = "vector"
 )
 
 # Recode the classes 1 and 2 to -1 and 1
-y_retro_1m1 <- 2 * y_retro_cstp - 3
+y_rtr_1m1 <- 2 * y_rtr_cstp - 3
 
 # Weighted vote across all stumps
-retro_mgn_diy <- as.vector(alpha_fit %*% t(y_retro_1m1))
+y_rtr_mgn_diy <- as.vector(alp_fit %*% t(y_rtr_1m1))
 
 # Retrodictions from full model: the vote's sign
-y_retro_diy <- sign(retro_mgn_diy)
+y_rtr_cls_diy <- sign(y_rtr_mgn_diy)
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- `ada_fit`, `h_fit`, `alpha_fit` (was `fit`, `h`, `a`) and `pred_nms` (was `prednms`); `y_retro_cstp` and `y_retro_1m1` (was `yretro_stumps`, overwritten by the recode).
-- The vote in its own object, `retro_mgn_diy`, as a plain vector (`as.vector()`; the submitted `a %*% t(...)` left a 1-by-m matrix), and `y_retro_diy` as its sign (was `yretro_ada`). The `sapply()` call is spread over lines.
+- `ada_fit`, `h_fit`, `alp_fit` (was `fit`, `h`, `a`) and `x_nms` (was `prednms`); `y_rtr_cstp` and `y_rtr_1m1` (was `yretro_stumps`, overwritten by the recode).
+- The vote in its own object, `y_rtr_mgn_diy`, as a plain vector (`as.vector()`; the submitted `a %*% t(...)` left a 1-by-m matrix), and `y_rtr_cls_diy` as its sign (was `yretro_ada`). The `sapply()` call is spread over lines.
 :::
 
 #### Listing 26
@@ -1066,17 +1068,17 @@ Compute the same vote with a loop in place of matrix multiplication.
 
 ```{r listing-26}
 # The same vote, one study effect at a time
-y_retro_loop <- numeric(m)
+y_rtr_loop <- numeric(m)
 for (i in seq_len(m)) {
-  y_retro_loop[i] <- sign(sum(alpha_fit * y_retro_1m1[i, ]))
+  y_rtr_loop[i] <- sign(sum(alp_fit * y_rtr_1m1[i, ]))
 }
 
 # Verification
-identical(y_retro_loop, y_retro_diy)
+identical(y_rtr_loop, y_rtr_cls_diy)
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- The loop runs and verifies itself: `i` as the index (the submitted loop used `m` as both the count and the index), `alpha_fit` and `y_retro_1m1` (was `a`, `yretro_stumps`), and the result in `y_retro_loop` with an `identical()` check instead of overwriting the matrix product.
+- The loop runs and verifies itself: `i` as the index (the submitted loop used `m` as both the count and the index), `alp_fit` and `y_rtr_1m1` (was `a`, `yretro_stumps`), and the result in `y_rtr_loop` with an `identical()` check instead of overwriting the matrix product.
 :::
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1089,14 +1091,14 @@ Generate the same retrodictions with adatutor, as class labels and as margins.
 
 ```{r listing-25-pkg}
 # Retrodictions from the full model: class labels, the vote's sign
-y_retro_cls <- predict(ada_fit, newdata = train[, pred_nms], type = "class")
+y_rtr_cls <- predict(ada_fit, newdata = trn[, x_nms], type = "class")
 
 # The weighted vote itself, before sign(): the margin
-y_retro_mgn <- predict(ada_fit, newdata = train[, pred_nms], type = "margin")
+y_rtr_mgn <- predict(ada_fit, newdata = trn[, x_nms], type = "margin")
 
 # Verification
-identical(y_retro_diy, y_retro_cls)
-identical(retro_mgn_diy, y_retro_mgn)
+identical(y_rtr_cls_diy, y_rtr_cls)
+identical(y_rtr_mgn_diy, y_rtr_mgn)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1113,7 +1115,7 @@ The decision boundary of 1,000 boosted classification stumps: the stump of Figur
 
 ```{r figure-10}
 # The two-predictor stump of Figure 3, boosted as in Listing 24
-ada_two <- cstump |>
+ada_two <- cstp |>
   adaboost(
     n_iter = n_tree,
     eta = eta,
@@ -1123,7 +1125,7 @@ ada_two <- cstump |>
 # The same call as Figure 3, with the ensemble in place of the stump
 tutplot_boundary(
   ada_two,
-  data = train,
+  data = trn,
   xlab = "Power",
   ylab = "Sample Size"
 )
@@ -1141,28 +1143,28 @@ Generate the ensemble's predictions.
 
 ```{r listing-28}
 # Outcome variable (test set)
-y_test <- test[, out_nme]
+y_tst <- tst[, y_nm]
 
 # Stump predictions (test set)
-y_pred_cstp <- sapply(
+y_prd_cstp <- sapply(
   h_fit,
   predict,
-  newdata = test[, pred_nms],
+  newdata = tst[, x_nms],
   type = "vector"
 )
 
 # Recode the classes 1 and 2 to -1 and 1
-y_pred_1m1 <- 2 * y_pred_cstp - 3
+y_prd_1m1 <- 2 * y_prd_cstp - 3
 
 # Weighted vote across all stumps
-pred_mgn_diy <- as.vector(alpha_fit %*% t(y_pred_1m1))
+y_prd_mgn_diy <- as.vector(alp_fit %*% t(y_prd_1m1))
 
 # Predictions from full model: the vote's sign
-y_pred_diy <- sign(pred_mgn_diy)
+y_prd_cls_diy <- sign(y_prd_mgn_diy)
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- Mirrors Listing 25 line for line, with `test` as the data source: `out_nme` and `pred_nms` (was `outnme`, `prednms`); `h_fit`, `alpha_fit` (was `h`, `a`); `y_pred_cstp` and `y_pred_1m1` (was `ypred_stumps`, overwritten by the recode); `pred_mgn_diy` and `y_pred_diy` (was `ypred_ada`, a 1-by-m matrix).
+- Mirrors Listing 25 line for line, with `tst` as the data source: `y_nm` and `x_nms` (was `outnme`, `prednms`); `h_fit`, `alp_fit` (was `h`, `a`); `y_prd_cstp` and `y_prd_1m1` (was `ypred_stumps`, overwritten by the recode); `y_prd_mgn_diy` and `y_prd_cls_diy` (was `ypred_ada`, a 1-by-m matrix).
 :::
 
 #### The Package Solution [NEW]
@@ -1171,22 +1173,22 @@ Generate the same predictions with adatutor, as class labels and as margins.
 
 ```{r listing-28-pkg}
 # Predictions from the full model: class labels, the vote's sign
-y_pred_cls <- predict(
+y_prd_cls <- predict(
   ada_fit,
-  newdata = test[, pred_nms],
+  newdata = tst[, x_nms],
   type = "class"
 )
 
 # The margin; Module 6 scores both
-y_pred_mgn <- predict(
+y_prd_mgn <- predict(
   ada_fit,
-  newdata = test[, pred_nms],
+  newdata = tst[, x_nms],
   type = "margin"
 )
 
 # Verification
-identical(y_pred_diy, y_pred_cls)
-identical(pred_mgn_diy, y_pred_mgn)
+identical(y_prd_cls_diy, y_prd_cls)
+identical(y_prd_mgn_diy, y_prd_mgn)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1221,11 +1223,11 @@ Evaluate the ensemble on the training data (retrodictive performance).
 
 ```{r listing-27}
 # Confusion matrix
-table(y_train, y_retro_cls) # Perfect retrodictions
+table(y_trn, y_rtr_cls) # Perfect retrodictions
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- `y_retro_cls` from the package listing (was `yretro_ada`); the comment on the same line.
+- `y_rtr_cls` from the package listing (was `yretro_ada`); the comment on the same line.
 :::
 
 #### Listing 29
@@ -1234,11 +1236,11 @@ Evaluate the ensemble on the test data (predictive performance).
 
 ```{r listing-29}
 # Confusion matrix
-table(y_test, y_pred_cls) # Imperfect predictions
+table(y_tst, y_prd_cls) # Imperfect predictions
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- `y_pred_cls` from the package listing (was `ypred_ada`); the comment on the same line.
+- `y_prd_cls` from the package listing (was `ypred_ada`); the comment on the same line.
 :::
 
 ## Performance Metrics
@@ -1257,28 +1259,28 @@ Compute several performance metrics from the predictions.
 
 ```{r listing-31}
 # Confusion matrix, as in Listing 29
-conf_mat <- table(y_test, y_pred_cls)
+cnf_mat <- table(y_tst, y_prd_cls)
 
 # Accuracy: the share of correct predictions
-sum(diag(conf_mat)) / sum(conf_mat)
+sum(diag(cnf_mat)) / sum(cnf_mat)
 
 # Base rate of the test set: the share of successes
-mean(y_test == "success")
+mean(y_tst == "success")
 
 # Sensitivity: the share of successes predicted as success (1)
-sens <- mean(y_pred_cls[y_test == "success"] == 1)
+sns <- mean(y_prd_cls[y_tst == "success"] == 1)
 
 # Specificity: the share of failures predicted as failure (-1)
-spec <- mean(y_pred_cls[y_test == "failure"] == -1)
+spc <- mean(y_prd_cls[y_tst == "failure"] == -1)
 
 # Balanced accuracy: their mean
-(sens + spec) / 2
+(sns + spc) / 2
 
 # AUROC on the class labels: the balanced accuracy again
-auroc(y_test, y_pred_cls)
+auroc(y_tst, y_prd_cls)
 
 # Area under the ROC curve, scored on the margin
-auroc(y_test, y_pred_mgn)
+auroc(y_tst, y_prd_mgn)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1286,7 +1288,7 @@ With 1,000 stumps and a learning rate of 1, the ensemble predicts 19 of the 31 t
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- The AUROC is scored on the margin, `y_pred_mgn`. The submitted listing fed class labels to `auc(roc())`, so its "AUC" of 0.685 was a balanced accuracy (findings §1); the PRROC package [@grau2015] replaces the AUC package, through the package function `auroc()`. New lines (R1.C5): the test set's base rate, sensitivity, specificity and balanced accuracy. The AUPRC and the precision at k are not computed by hand (author, 22 Nov: the focus is the AUROC); `assess()` in the package solution reports them. The confusion matrix takes `(y_test, y_pred_cls)` as Listing 29 does (submitted: `table(ypred, y_test)`). The base rates per project move to Listing 32; their average is gone.
+- The AUROC is scored on the margin, `y_prd_mgn`. The submitted listing fed class labels to `auc(roc())`, so its "AUC" of 0.685 was a balanced accuracy (findings §1); the PRROC package [@grau2015] replaces the AUC package, through the package function `auroc()`. New lines (R1.C5): the test set's base rate, sensitivity, specificity and balanced accuracy. The AUPRC and the precision at k are not computed by hand (author, 22 Nov: the focus is the AUROC); `assess()` in the package solution reports them. The confusion matrix takes `(y_tst, y_prd_cls)` as Listing 29 does (submitted: `table(ypred, y_test)`). The base rates per project move to Listing 32; their average is gone.
 - New line after the balanced accuracy: the AUROC on the class labels, which prints the balanced accuracy again (findings §1). Name it in the letter, since `latexdiff` cannot mark code.
 - "Two Wrapper Functions" and its Listing 30 are dropped: the package handoffs of Modules 3 and 5 replace them, and `adaboost()` and `predict()` replace `trainAda()` and `testAda()`.
 :::
@@ -1297,7 +1299,7 @@ Compute the same metrics with adatutor.
 
 ```{r listing-31-pkg}
 # Every metric in one call, scored on the margin
-assess(y_test, score = y_pred_mgn)
+assess(y_tst, score = y_prd_mgn)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1319,7 +1321,7 @@ Before cross-validating, we set aside the newest project, the decision-market re
 
 The result is a distribution of six estimates, one per project. It is tempting to average them, but we do not, for two reasons. The six folds share most of their training data and differ in size, from 10 to 90 study effects, so the usual standard error of the mean would be far too small [@bengio2004]. And the spread is the finding: it shows for which projects the reviewer metrics carry a signal and for which they do not.
 
-Listing 32 runs LOGO-CV by hand. The first lines set HOLZ aside. `split()` then partitions the tuning data by `pid` into a list with one data frame per project, and `proj_nms` holds the project names. The loop takes each project as the test set and the other five as the training set, fits the ensemble of Listing 24 with the package functions of Modules 3 and 5, and stores the held-out margins together with the observed outcomes. Keeping the margins, rather than a summary, pays off twice: after the loop, two `sapply()` calls compute the AUROC and the base rate per project, and the next section resamples the same margins. `system.time()` tracks the run time, because the cost of a setting matters once models grow.
+Listing 32 runs LOGO-CV by hand. The first lines set HOLZ aside. `split()` then partitions the tuning data by `pid` into a list with one data frame per project, and `prj_nms` holds the project names. The loop takes each project as the test set and the other five as the training set, fits the ensemble of Listing 24 with the package functions of Modules 3 and 5, and stores the held-out margins together with the observed outcomes. Keeping the margins, rather than a summary, pays off twice: after the loop, two `sapply()` calls compute the AUROC and the base rate per project, and the next section resamples the same margins. `system.time()` tracks the run time, because the cost of a setting matters once models grow.
 :::
 
 #### Listing 32
@@ -1332,37 +1334,37 @@ df_holz <- df[df$pid == "holz", ]
 df_noholz <- df[df$pid != "holz", ]
 
 # One data frame per tuning project
-df_split <- split(df_noholz, df_noholz$pid)
-proj_nms <- names(df_split)
+df_splt <- split(df_noholz, df_noholz$pid)
+prj_nms <- names(df_splt)
 
 # The held-out margins, one data frame per project
-scores <- list()
+scrs <- list()
 
-runtime <- system.time({
+rntm <- system.time({
   # LOGO-CV: each project is the test set once
-  for (rp in proj_nms) {
+  for (rp in prj_nms) {
     # Progress report, one line per project
     cat("Held-out project:", rp, "\n")
     # Training and test set
-    test_cv <- df_split[[rp]]
-    train_cv <- df_noholz[df_noholz$pid != rp, ]
+    tst_cv <- df_splt[[rp]]
+    trn_cv <- df_noholz[df_noholz$pid != rp, ]
     # The ensemble of Listing 24, fitted to the training set
-    cstump_cv <- rpart::rpart(
+    cstp_cv <- rpart::rpart(
       replicate ~ .,
-      data = train_cv[, voi_nms],
+      data = trn_cv[, voi_nms],
       method = "class",
       maxdepth = 1,
       parms = list(split = "gini"),
       model = TRUE
     )
-    ada_cv <- cstump_cv |>
+    ada_cv <- cstp_cv |>
       adaboost(n_iter = n_tree, eta = eta, verbose = FALSE)
     # Margins for the held-out project, with the observed outcomes
-    scores[[rp]] <- data.frame(
-      actual = test_cv[, out_nme],
+    scrs[[rp]] <- data.frame(
+      actual = tst_cv[, y_nm],
       score = predict(
         ada_cv,
-        newdata = test_cv[, pred_nms],
+        newdata = tst_cv[, x_nms],
         type = "margin",
         verbose = FALSE
       )
@@ -1371,14 +1373,14 @@ runtime <- system.time({
 })
 
 # Run time in seconds
-runtime["elapsed"]
+rntm["elapsed"]
 
 # AUROC per project
-auroc_cv <- sapply(scores, \(s) auroc(s$actual, s$score))
+auroc_cv <- sapply(scrs, \(s) auroc(s$actual, s$score))
 auroc_cv
 
 # Base rate per project
-sapply(scores, \(s) mean(s$actual == "success"))
+sapply(scrs, \(s) mean(s$actual == "success"))
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1386,7 +1388,7 @@ sapply(scores, \(s) mean(s$actual == "success"))
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- The HOLZ hold-out opens the listing (new: the submitted data had no HOLZ). The fold objects are `train_cv` and `test_cv`, so the split of Module 1 stays intact (submitted: `train`, `test`). `adaboost()` and `predict(type = "margin")` replace `trainAda()` and `testAda()`, `auroc()` replaces `auc(roc())`; the submitted loop scored class labels, so its "AUC" values were balanced accuracies (findings §1). The loop stores the held-out margins with the outcomes; the AUROC and the base rate per project are computed after it. `n_tree` and `eta` from Listing 24 instead of literal values; `verbose = FALSE`, and the progress line per project is a `cat()` (submitted: `message()`). The mean across projects is gone (R1.C4.a; Bengio & Grandvalet, 2004). Six tuning projects, with ML2 (submitted: five).
+- The HOLZ hold-out opens the listing (new: the submitted data had no HOLZ). The fold objects are `trn_cv` and `tst_cv`, so the split of Module 1 stays intact (submitted: `train`, `test`). `adaboost()` and `predict(type = "margin")` replace `trainAda()` and `testAda()`, `auroc()` replaces `auc(roc())`; the submitted loop scored class labels, so its "AUC" values were balanced accuracies (findings §1). The loop stores the held-out margins with the outcomes; the AUROC and the base rate per project are computed after it. `n_tree` and `eta` from Listing 24 instead of literal values; `verbose = FALSE`, and the progress line per project is a `cat()` (submitted: `message()`). The mean across projects is gone (R1.C4.a; Bengio & Grandvalet, 2004). Six tuning projects, with ML2 (submitted: five).
 :::
 
 #### The Package Solution [NEW]
@@ -1434,10 +1436,10 @@ Bootstrap the AUROC of one held-out project.
 ```{r listing-boot}
 # Resample the held-out EERP study effects, rescore the fixed margins
 set.seed(112)
-eerp <- scores$eerp
+eerp <- scrs$eerp
 auroc_boot <- replicate(1000, {
-  rows <- sample(nrow(eerp), replace = TRUE)
-  auroc(eerp$actual[rows], eerp$score[rows])
+  rws <- sample(nrow(eerp), replace = TRUE)
+  auroc(eerp$actual[rws], eerp$score[rws])
 })
 
 # Draws with one class only have no AUROC: count them, then drop them
@@ -1537,8 +1539,8 @@ Again the column is the design, and the scoring is the reader's choice: Listings
 ```{r mc-one-score}
 # Train on the 70 percent, score the 30 percent: Listings 24, 28 and 31
 # on the two parts, or in one call; the column named "test" is the estimate
-res_mc <- logo_cv(ada_fit, data = df_noholz, group = "part")
-res_mc$estimates[1, "test", "auroc"]
+ada_mc <- logo_cv(ada_fit, data = df_noholz, group = "part")
+ada_mc$estimates[1, "test", "auroc"]
 ```
 
 **todo** code in indexing too long. Ideas on how to make more readable? Store the result in a variable and then index it? Code in listing below then needs to change too...?
@@ -1555,13 +1557,13 @@ for (r in seq_len(20)) {
     nrow(df_noholz),
     round(0.3 * nrow(df_noholz))
   )] <- "test"
-  res_mc <- logo_cv(
+  ada_mc <- logo_cv(
     ada_fit,
     data = df_noholz,
     group = "part",
     holdout = "test"
   )
-  auroc_mc[r] <- res_mc$estimates[1, "test", "auroc"]
+  auroc_mc[r] <- ada_mc$estimates[1, "test", "auroc"]
 }
 quantile(auroc_mc, c(0.025, 0.5, 0.975))
 
@@ -1591,7 +1593,7 @@ The two designs answer different questions. Random folds hold out study effects 
 - `hypergrid` is package data, covered by the install line of Module 1; it was built with one `tune_logo_cv()` call with `cores = 4` (about 22 minutes).
 - The by-hand versions of Listing 34 (Listings 24, 28, 31 and 32 pasted into the grid loop) go to Appendix D at the port (author, 19 Nov): the paper has no space for them in the module. The manuscript's existing appendix, "Additional Exercises", becomes Appendix A.
 - The Module 7 handoff sentence is in the package listing's box, in the template wording of the Module 3 box.
-- Module 8's Listing 35 reads `ada_best` (`depth`, `n_iter`, `eta`) from the `hypergrid` listing.
+- Module 8's Listing 35 reads `ada_bst` (`depth`, `n_iter`, `eta`) from the `hypergrid` listing.
 - Bib keys the module cites: `bischl2023` (copied to the vignette bib from the manuscript bib) and `mease2008` (the box after the `hypergrid` listing); this box names `boehmke2019` for the moved "Fifth Look".
 - Run time of Listing 34: about 3 minutes on this machine, the same as submitted (2.5 minutes without the throwaway fit of the pipeline).
 - `cores = 4` in the package listings (author, 20 Nov: readers should not wait): the grid search and the random search here, the nested solution of Module 9 and the XGBoost box. Measured on four cores at a load of about 2: grid search 33 s, random search 20 s, XGBoost box 75 s. On one core: about 3 minutes, 78 s, 2.5 minutes. `logo_cv()` has no `cores` argument, and the final test has one fold.
@@ -1609,7 +1611,7 @@ Define a hyperparameter grid.
 
 ```{r listing-33}
 # The grid: every combination of three hyperparameters
-ada_hgrid <- expand.grid(
+ada_grd <- expand.grid(
   # Tree level: the maximum depth
   depth = 1:3,
   # Boosting level: the number of rounds
@@ -1619,13 +1621,13 @@ ada_hgrid <- expand.grid(
 )
 
 # Containers: the AUROC per tuning project and the run time per setting
-ada_hgrid[proj_nms] <- NA_real_
-ada_hgrid$runtime <- NA_real_
+ada_grd[prj_nms] <- NA_real_
+ada_grd$runtime <- NA_real_
 ```
 
 ::: {.callout-important title="Changed since submission"}
 - `n_iter` (was `T`), the name the package reads; the comments name the level of each hyperparameter.
-- The containers follow `expand.grid()`: one column per tuning project from `proj_nms` of Listing 32, so ML2 is in and HOLZ is out (submitted: five named `NA` columns inside `expand.grid()`, plus `auc.mean`). The summary columns are added in Listing 34, where they are computed.
+- The containers follow `expand.grid()`: one column per tuning project from `prj_nms` of Listing 32, so ML2 is in and HOLZ is out (submitted: five named `NA` columns inside `expand.grid()`, plus `auc.mean`). The summary columns are added in Listing 34, where they are computed.
 :::
 
 #### Listing 34
@@ -1634,24 +1636,24 @@ Score every setting of the grid by leave-one-group-out cross-validation (under 5
 
 ```{r listing-34}
 # Hyperparameter optimization: one LOGO-CV per setting
-n_setting <- nrow(ada_hgrid)
-for (i in seq_len(n_setting)) {
+n_stg <- nrow(ada_grd)
+for (i in seq_len(n_stg)) {
   # Progress report, one line per setting
-  cat("Setting ", i, "/", n_setting, "\n", sep = "")
-  runtime <- system.time({
+  cat("Setting ", i, "/", n_stg, "\n", sep = "")
+  rntm <- system.time({
     # The pipeline of Modules 2, 3 and 6 at this setting: the depth goes to
     # the tree, the rounds and the learning rate to the boosting
     logo_i <- rpart::rpart(
       replicate ~ .,
       data = df_noholz[, voi_nms],
       method = "class",
-      maxdepth = ada_hgrid$depth[i],
+      maxdepth = ada_grd$depth[i],
       parms = list(split = "gini"),
       model = TRUE
     ) |>
       adaboost(
-        n_iter = ada_hgrid$n_iter[i],
-        eta = ada_hgrid$eta[i],
+        n_iter = ada_grd$n_iter[i],
+        eta = ada_grd$eta[i],
         verbose = FALSE
       ) |>
       logo_cv(
@@ -1660,18 +1662,18 @@ for (i in seq_len(n_setting)) {
       )
   })
   # The AUROC per held-out project and the run time in seconds
-  ada_hgrid[i, proj_nms] <- logo_i$estimates[1, proj_nms, "auroc"]
-  ada_hgrid$runtime[i] <- runtime[["elapsed"]]
+  ada_grd[i, prj_nms] <- logo_i$estimates[1, prj_nms, "auroc"]
+  ada_grd$runtime[i] <- rntm[["elapsed"]]
 }
 
 # lower: the mean across projects minus their SD
-auroc_proj <- as.matrix(ada_hgrid[proj_nms])
-ada_hgrid$mean <- rowMeans(auroc_proj)
-ada_hgrid$sd <- apply(auroc_proj, 1, sd)
-ada_hgrid$lower <- ada_hgrid$mean - ada_hgrid$sd
+auroc_prj <- as.matrix(ada_grd[prj_nms])
+ada_grd$mean <- rowMeans(auroc_prj)
+ada_grd$sd <- apply(auroc_prj, 1, sd)
+ada_grd$lower <- ada_grd$mean - ada_grd$sd
 
 # The grid, ranked by lower, highest first
-ada_hgrid[order(-ada_hgrid$lower), ] |> round(2)
+ada_grd[order(-ada_grd$lower), ] |> round(2)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1682,9 +1684,9 @@ Listing 34 wraps one loop around the cross-validation of Module 6. The loop visi
 
 ::: {.callout-important title="Changed since submission"}
 - The inner loop is one pipeline per setting, `rpart()` into `adaboost()` into `logo_cv()` (submitted: the loop of Listing 32 written out with `trainAda()`, `testAda()` and `auc(roc())` on class labels, so its "AUC" was a balanced accuracy, findings §1; its `treehypar = rpart.control(maxdepth = )` also reset `cp`, `xval` and `maxsurrogate` to rpart's defaults, findings §9).
-- `replicate ~ .` on `df_noholz[, voi_nms]`, as in Listing 32; `df_noholz` and the six tuning projects (submitted: `df` and five); `train` and `test` of Module 1 are no longer overwritten.
+- `replicate ~ .` on `df_noholz[, voi_nms]`, as in Listing 32; `df_noholz` and the six tuning projects (submitted: `df` and five); `trn` and `tst` of Module 1 are no longer overwritten.
 - `lower`, the mean minus the SD, ranks the settings (submitted: the plain mean); the summary columns `mean`, `sd` and `lower` are computed after the loop in snake_case (submitted: `auc.mean` inside the loop).
-- The progress line is one `cat()` with the setting's index and the number of settings, `n_setting`.
+- The progress line is one `cat()` with the setting's index and the number of settings, `n_stg`.
 - Run time: about 3 minutes on this machine, as submitted.
 :::
 
@@ -1697,17 +1699,17 @@ Search the whole grid with adatutor on four cores (about half a minute).
 # the recipe and runs the LOGO-CV of Listing 32 for every row of the grid
 ada_tune <- tune_logo_cv(
   ada_fit,
-  ada_hgrid[, c("depth", "n_iter", "eta")],
+  ada_grd[, c("depth", "n_iter", "eta")],
   data = df_noholz,
   group = "pid",
   cores = 4
 )
 
 # The AUROC per setting and project, as in Listing 34
-auroc_pkg <- ada_tune$estimates[, proj_nms, "auroc"]
+auroc_pkg <- ada_tune$estimates[, prj_nms, "auroc"]
 all.equal(
   unname(auroc_pkg),
-  unname(as.matrix(ada_hgrid[proj_nms]))
+  unname(as.matrix(ada_grd[prj_nms]))
 )
 ```
 
@@ -1732,8 +1734,8 @@ Draw eight settings at random from the grid.
 ```{r listing-random}
 # Draw eight settings from the grid instead of trying all 18
 set.seed(112)
-smpl_rnd <- sample(nrow(ada_hgrid), 8)
-ada_hgrid_rnd <- ada_hgrid[
+smpl_rnd <- sample(nrow(ada_grd), 8)
+ada_grd_rnd <- ada_grd[
   smpl_rnd,
   c("depth", "n_iter", "eta")
 ]
@@ -1744,21 +1746,21 @@ ada_hgrid_rnd <- ada_hgrid[
 Score the drawn settings: with the loop of Listing 34, or in one call on four cores (about half a minute).
 
 ```{r listing-random-score}
-# The loop of Listing 34 with `ada_hgrid_rnd` in place of `ada_hgrid`, or
+# The loop of Listing 34 with `ada_grd_rnd` in place of `ada_grd`, or
 # in one call, as the package listing did
-runtime_rnd <- system.time({
-  logo_rnd <- tune_logo_cv(
+rntm_rnd <- system.time({
+  ada_tune_rnd <- tune_logo_cv(
     ada_fit,
-    ada_hgrid_rnd,
+    ada_grd_rnd,
     data = df_noholz,
     group = "pid",
     cores = 4
   )
 })
-runtime_rnd[["elapsed"]]
+rntm_rnd[["elapsed"]]
 
 # Summarize the results
-summary(logo_rnd)
+summary(ada_tune_rnd)
 ```
 
 ::: {.callout-important title="Changed since submission"}
@@ -1788,16 +1790,16 @@ ada_top <- summary(hypergrid, by = "depth")
 ada_top |> round(3)
 
 # The choice: the first of them
-ada_best <- ada_top[1, ]
+ada_bst <- ada_top[1, ]
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-The classic choice for AdaBoost is the stump. Tree depth is a hyperparameter, though, and stumps are not the only option. @mease2008 show cases where AdaBoost with larger trees beats AdaBoost with stumps, in particular when the outcome is noisy. The shipped grid therefore covers depths 1 to 4. `summary()` ranks the settings by `lower` and, with `by = "depth"`, shows the best setting of each depth. The four depths do about equally well, with `lower` between 0.66 and 0.67. We continue with the first row: a tree of depth 2, boosted for 2,000 rounds at a rate of 0.02. The last line of the listing stores it in `ada_best`, which Module 8 refits.
+The classic choice for AdaBoost is the stump. Tree depth is a hyperparameter, though, and stumps are not the only option. @mease2008 show cases where AdaBoost with larger trees beats AdaBoost with stumps, in particular when the outcome is noisy. The shipped grid therefore covers depths 1 to 4. `summary()` ranks the settings by `lower` and, with `by = "depth"`, shows the best setting of each depth. The four depths do about equally well, with `lower` between 0.66 and 0.67. We continue with the first row: a tree of depth 2, boosted for 2,000 rounds at a rate of 0.02. The last line of the listing stores it in `ada_bst`, which Module 8 refits.
 :::
 
 ::: {.callout-important title="Changed since submission"}
 - New listing: `hypergrid` is new in the package (R1.C2 asked for more than "a grid that runs fast").
-- `summary()` ranks the settings by `lower`, and with `by = "depth"` it keeps the best setting of each depth; the listing chooses the first. `summary()` for `hypergrid` is new in the package. `ada_best` carries `depth`, `n_iter` and `eta` into Module 8 (submitted: Listing 35 refitted Model 1, the stump with 10 trees at a rate of 1, by hand).
+- `summary()` ranks the settings by `lower`, and with `by = "depth"` it keeps the best setting of each depth; the listing chooses the first. `summary()` for `hypergrid` is new in the package. `ada_bst` carries `depth`, `n_iter` and `eta` into Module 8 (submitted: Listing 35 refitted Model 1, the stump with 10 trees at a rate of 1, by hand).
 :::
 
 # Module 8: Final Test and Benchmarks
@@ -1830,36 +1832,36 @@ Refit the chosen setting on the six tuning projects and test it once on HOLZ.
 
 ```{r listing-35}
 # The setting chosen in Module 7: depth 2, 2,000 rounds, learning rate 0.02
-ada_best[c("depth", "n_iter", "eta")]
+ada_bst[c("depth", "n_iter", "eta")]
 
 # Refit it on all six tuning projects
-ada_final <- rpart::rpart(
+ada_fnl <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
   method = "class",
-  maxdepth = ada_best$depth,
+  maxdepth = ada_bst$depth,
   parms = list(split = "gini"),
   model = TRUE
 ) |>
   adaboost(
-    n_iter = ada_best$n_iter,
-    eta = ada_best$eta,
+    n_iter = ada_bst$n_iter,
+    eta = ada_bst$eta,
     verbose = FALSE
   )
 
 # The final test: score HOLZ once, on the margin
-y_final <- predict(
-  ada_final,
-  newdata = df_holz[, pred_nms],
+y_prd_mgn_fnl <- predict(
+  ada_fnl,
+  newdata = df_holz[, x_nms],
   type = "margin",
   verbose = FALSE
 )
-auroc_final <- auroc(df_holz[, out_nme], y_final)
-auroc_final
+auroc_fnl <- auroc(df_holz[, y_nm], y_prd_mgn_fnl)
+auroc_fnl
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- The setting is the choice of Module 7, read from `ada_best` (submitted: Model 1, a stump with 10 trees at a learning rate of 1).
+- The setting is the choice of Module 7, read from `ada_bst` (submitted: Model 1, a stump with 10 trees at a learning rate of 1).
 - The ensemble is fitted on the six tuning projects, `df_noholz` (submitted: all of `df`).
 - HOLZ is scored once, with `auroc()` on the margin (submitted: "cannot evaluate immediately").
 - `rpart::rpart()` with `method = "class"`, the Gini rule and `model = TRUE`, as in the package solution of Listing 24; `adaboost()` with `verbose = FALSE`.
@@ -1873,14 +1875,14 @@ Run the final test with adatutor and bootstrap its interval.
 # The final test as LOGO-CV with one held-out group: train on the six tuning
 # projects, score HOLZ
 ada_holz <- logo_cv(
-  ada_final,
+  ada_fnl,
   data = df,
   group = "pid",
   holdout = "holz"
 )
 
 # Verification
-all.equal(ada_holz$estimates[1, "holz", "auroc"], auroc_final)
+all.equal(ada_holz$estimates[1, "holz", "auroc"], auroc_fnl)
 ```
 
 You can also do this with the adatutor package whoch provides a quick way to bootstrap the final test and VISUALIZE the results?
@@ -1896,7 +1898,7 @@ bootstrap(ada_holz, n_resample = 1000)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-`logo_cv()` runs the final test as well. With `holdout = "holz"`, it holds out HOLZ only: it trains the recipe of `ada_final` on the other six projects and scores HOLZ once. This is the call of Module 6 with a single held-out group. `all.equal()` compares its AUROC with that of Listing 35. The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 35.
+`logo_cv()` runs the final test as well. With `holdout = "holz"`, it holds out HOLZ only: it trains the recipe of `ada_fnl` on the other six projects and scores HOLZ once. This is the call of Module 6 with a single held-out group. `all.equal()` compares its AUROC with that of Listing 35. The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 35.
 
 `bootstrap()` resamples HOLZ's 26 study effects 1,000 times, as in Module 6. The final ensemble reaches an AUROC of 0.77 on HOLZ, with a 95 percent interval from 0.54 to 0.94. The interval is wide. Its lower end lies only a little above chance. One project of 26 study effects cannot say more.
 :::
@@ -1940,23 +1942,23 @@ attr(benchmark, "settings")
 ```{r benchmark-tree}
 # The tree's depth by the rule of Module 7: LOGO-CV on the six tuning
 # projects, the highest lower
-tree_hgrid <- data.frame(depth = 1:4)
+tree_grd <- data.frame(depth = 1:4)
 tree_tune <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
   method = "class"
 ) |>
   tune_logo_cv(
-    tree_hgrid,
+    tree_grd,
     data = df_noholz,
     group = "pid"
   )
-tree_best <- summary(
+tree_bst <- summary(
   tree_tune,
   "auroc",
   sort_by = "lower"
 )[1, ]
-tree_best |> round(2)
+tree_bst |> round(2)
 ```
 :::
 
@@ -2013,28 +2015,31 @@ Run a nested leave-one-group-out cross-validation (about 15 minutes).
 
 ```{r listing-36}
 # The seven projects, HOLZ included: each is held out once
-proj_all <- sort(unique(df$pid))
+prj_nms_all <- sort(unique(df$pid))
 
 # The AUROC of each held-out project, and the setting its search chose
-auroc_nested_diy <- setNames(rep(NA_real_, length(proj_all)), proj_all)
-winners_diy <- list()
+auroc_nst_diy <- setNames(
+  rep(NA_real_, length(prj_nms_all)),
+  prj_nms_all
+)
+wnrs_diy <- list()
 
-runtime_nested <- system.time({
+rntm_nst <- system.time({
   # Outer loop: each project is held out once and scored once
-  for (rp in proj_all) {
+  for (rp in prj_nms_all) {
     # Progress report, one line per project
     cat("Held-out project:", rp, "\n")
     # The held-out project leaves the data, so the search cannot see it
-    train_cv <- df[df$pid != rp, ]
+    trn_cv <- df[df$pid != rp, ]
     # Inner loop: the grid search of Listing 34 on the other six projects
-    inner <- tune_logo_cv(
+    inr <- tune_logo_cv(
       ada_fit,
-      ada_hgrid[, c("depth", "n_iter", "eta")],
-      data = train_cv,
+      ada_grd[, c("depth", "n_iter", "eta")],
+      data = trn_cv,
       group = "pid"
     )
     # The winner: the highest lower over the inner folds, the rule of Module 7
-    winners_diy[[rp]] <- summary(inner, "auroc", sort_by = "lower")[
+    wnrs_diy[[rp]] <- summary(inr, "auroc", sort_by = "lower")[
       1,
       c("depth", "n_iter", "eta")
     ]
@@ -2042,30 +2047,30 @@ runtime_nested <- system.time({
     # six projects, scored once on the held-out one
     logo_rp <- rpart::rpart(
       replicate ~ .,
-      data = train_cv[, voi_nms],
+      data = trn_cv[, voi_nms],
       method = "class",
-      maxdepth = winners_diy[[rp]]$depth,
+      maxdepth = wnrs_diy[[rp]]$depth,
       parms = list(split = "gini"),
       model = TRUE
     ) |>
       adaboost(
-        n_iter = winners_diy[[rp]]$n_iter,
-        eta = winners_diy[[rp]]$eta,
+        n_iter = wnrs_diy[[rp]]$n_iter,
+        eta = wnrs_diy[[rp]]$eta,
         verbose = FALSE
       ) |>
       logo_cv(data = df, group = "pid", holdout = rp)
-    auroc_nested_diy[[rp]] <- logo_rp$estimates[1, rp, "auroc"]
+    auroc_nst_diy[[rp]] <- logo_rp$estimates[1, rp, "auroc"]
   }
 })
 
 # Run time in minutes
-runtime_nested[["elapsed"]] / 60
+rntm_nst[["elapsed"]] / 60
 
 # The nested estimates, one per project
-auroc_nested_diy |> round(2)
+auroc_nst_diy |> round(2)
 
 # The setting each search chose
-do.call(rbind, winners_diy)
+do.call(rbind, wnrs_diy)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -2082,9 +2087,9 @@ Run the same nested cross-validation with adatutor on four cores (about 5 minute
 
 ```{r listing-36-pkg}
 # The nested search in one call
-ada_nested <- tune_logo_cv(
+ada_nst <- tune_logo_cv(
   ada_fit,
-  ada_hgrid[, c("depth", "n_iter", "eta")],
+  ada_grd[, c("depth", "n_iter", "eta")],
   data = df,
   group = "pid",
   nested = TRUE,
@@ -2094,15 +2099,15 @@ ada_nested <- tune_logo_cv(
 )
 
 # One estimate per project, with the setting its search chose
-ada_nested
+ada_nst
 
 # The seven estimates in one row
-summary(ada_nested)
+summary(ada_nst)
 
 # Verification: the seven estimates of Listing 36, matched by project
 all.equal(
-  ada_nested$estimates[proj_all, "auroc"],
-  auroc_nested_diy
+  ada_nst$estimates[prj_nms_all, "auroc"],
+  auroc_nst_diy
 )
 ```
 
@@ -2147,7 +2152,7 @@ The cross-validation part goes pretty far, but the finess of the algorithm is li
 
 ```{r benchmark-xgb}
 # Four hyperparameters crossed with five numbers of rounds
-xgb_hgrid <- expand.grid(
+xgb_grd <- expand.grid(
   depth = c(1, 2, 4),
   eta = c(0.1, 0.05, 0.01),
   min_child_weight = c(1, 5),
@@ -2157,24 +2162,24 @@ xgb_hgrid <- expand.grid(
 
 # The recipe: the grid sets its hyperparameters; its own data play no part
 xgb_fit <- xgboost::xgboost(
-  x = df_noholz[, pred_nms],
-  y = df_noholz[, out_nme],
+  x = df_noholz[, x_nms],
+  y = df_noholz[, y_nm],
   nthreads = 1
 )
 
 # Nested LOGO-CV on all seven projects, each search by XGBoost's own rule
-xgb_nested <- tune_logo_cv(
+xgb_nst <- tune_logo_cv(
   xgb_fit,
-  xgb_hgrid,
+  xgb_grd,
   data = df,
   group = "pid",
-  outcome = out_nme,
+  outcome = y_nm,
   nested = TRUE,
   sort_by = c("min", "lower"),
   cores = 4
 )
-xgb_nested
-summary(xgb_nested)
+xgb_nst
+summary(xgb_nst)
 ```
 :::
 
@@ -2199,22 +2204,22 @@ Do both splits with the rsample package.
 
 # Simple random split (two way)
 set.seed(112)
-split_rnd_pkg <- rsample::initial_split(df, prop = 0.7)
-train_pkg <- rsample::training(split_rnd_pkg)
-test_pkg <- rsample::testing(split_rnd_pkg)
+splt_rnd_pkg <- rsample::initial_split(df, prop = 0.7)
+trn_pkg <- rsample::training(splt_rnd_pkg)
+tst_pkg <- rsample::testing(splt_rnd_pkg)
 
 # Stratified split (three way)
 set.seed(112)
-split_strat_pkg <- rsample::initial_validation_split(
+splt_strt_pkg <- rsample::initial_validation_split(
   df,
   prop = c(0.7, 0.15),
   strata = "replicate"
 )
 
 # Training, validation, and test sets
-train_pkg <- rsample::training(split_strat_pkg)
-valid_pkg <- rsample::validation(split_strat_pkg)
-test_pkg <- rsample::testing(split_strat_pkg)
+trn_pkg <- rsample::training(splt_strt_pkg)
+vld_pkg <- rsample::validation(splt_strt_pkg)
+tst_pkg <- rsample::testing(splt_strt_pkg)
 ```
 
 **TODO** Remove?
@@ -2227,7 +2232,7 @@ The adatutor package is a teaching package. It accompanies this tutorial and ser
 ::: {.callout-important title="Changed since submission"}
 - `rsample::` calls instead of `library(rsample)`, with an install line.
 - The stratified split is now 70/15/15, with `initial_validation_split()`, as in Listing 9; each split re-seeded.
-- Object names `split_rnd_pkg`, `split_strat_pkg`, `train_pkg`, `valid_pkg`, `test_pkg` instead of `randsplit`, `stratsplit`, `train`, `testvalid`.
+- Object names `splt_rnd_pkg`, `splt_strt_pkg`, `trn_pkg`, `vld_pkg`, `tst_pkg` instead of `randsplit`, `stratsplit`, `train`, `testvalid`.
 :::
 
 #### Listing [NEW]
@@ -2239,7 +2244,7 @@ Search the XGBoost grid by project with tidymodels (about half a minute).
 library(tidymodels)
 
 # The model: XGBoost, with four hyperparameters left open for tuning
-xgb_spec <- boost_tree(
+xgb_spc <- boost_tree(
   tree_depth = tune(),
   learn_rate = tune(),
   min_n = tune(),
@@ -2249,13 +2254,13 @@ xgb_spec <- boost_tree(
   set_mode("classification")
 
 # The workflow: the predictors and outcome of Listing 3, and the model
-xgb_wflow <- workflow(reformulate(pred_nms, out_nme), xgb_spec)
+xgb_wflow <- workflow(reformulate(x_nms, y_nm), xgb_spc)
 
 # The folds: one per project, as in Module 6
-folds <- group_vfold_cv(df_noholz, group = pid)
+flds <- group_vfold_cv(df_noholz, group = pid)
 
 # The grid: the settings of the XGBoost box at its default penalty
-xgb_hgrid_tm <- expand.grid(
+xgb_grd_tidy <- expand.grid(
   tree_depth = c(1, 2, 4),
   learn_rate = c(0.1, 0.05, 0.01),
   min_n = c(1, 5),
@@ -2263,16 +2268,16 @@ xgb_hgrid_tm <- expand.grid(
 )
 
 # The search: LOGO-CV for every setting, scored by the AUROC
-xgb_tune_tm <- tune_grid(
+xgb_tune_tidy <- tune_grid(
   xgb_wflow,
-  resamples = folds,
-  grid = xgb_hgrid_tm,
+  resamples = flds,
+  grid = xgb_grd_tidy,
   metrics = metric_set(roc_auc),
   control = control_grid(event_level = "second")
 )
 
 # The AUROC of every setting on every project
-collect_metrics(xgb_tune_tm, summarize = FALSE)
+collect_metrics(xgb_tune_tidy, summarize = FALSE)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -2283,7 +2288,7 @@ One step has no ready-made function. The framework builds nested folds, but its 
 
 ::: {.callout-note title="Check in tutorial"}
 - New listing for R1.C3 ("the tidymodels stack with parsnip/workflows"). It ran on this machine on 20 Nov in 38 s (tidymodels with xgboost; six tuning projects, HOLZ not scored).
-- Agreement with the package, same 90 settings at `lambda` 1: 475 of 540 AUROCs are identical to `tune_logo_cv()`; 65 differ (median 0.007, at most 0.048). Two causes explain all 65, found and checked independently on 20 Nov; ties are not one of them. (1) 63 cells: for `trees` below the largest value of the grid, parsnip 1.6.1 with xgboost 3.2.1.1 predicts from one round too many (`trees = 50` scores 51 rounds). (2) 2 cells: parsnip fits the first outcome level by default, and `control_grid(event_level = "second")` changes only the metric; the mirrored fit drifts in the last digits over hundreds of rounds. The listing now sets `set_engine("xgboost", event_level = "second")` (author, 22 Nov), which removes cause (2); cause (1) stays, so 63 cells still differ. With one `trees` value per run on top, all 540 held-out scores are bit-identical to the package. The text therefore says "as `tune_logo_cv()` does", not "the same numbers".
+- Agreement with the package, same 90 settings at `lambda` 1, recounted on 3 Dec with parsnip 1.6.1 and 1.7.0 (xgboost 3.2.1.1; same result with both): 477 of 540 AUROCs equal `tune_logo_cv()` within 1e-8, and 63 differ (median 0.007, at most 0.048). All 63 have one cause: for `trees` below the largest value of the grid, parsnip predicts from one round too many (`trees = 50` scores 51 rounds). Compared exactly (`==`), 430 are identical: the other 47 differ by at most 1.1e-16, because yardstick and `auroc()` round differently on the same predictions. A second cause is gone since 22 Nov (author): parsnip fits the first outcome level by default, `control_grid(event_level = "second")` changes only the metric, and the mirrored fit moved 2 cells, one of them by 0.048; the listing now sets `set_engine("xgboost", event_level = "second")`. The count of 20 Nov, 475 equal and 65 different, is the listing before that change, compared with a tolerance. With one `trees` value per run on top, all 540 agree within 1e-8 (489 exactly), and scored with `auroc()`, all 540 are identical to the package. The text therefore says "as `tune_logo_cv()` does", not "the same numbers".
 - `lambda` is an engine argument in parsnip and stays at its default, so the listing searches 90 settings, not the 180 of the XGBoost box. `min_n` is XGBoost's `min_child_weight`.
 - `event_level = "second"` is needed: "success" is the second level of the outcome. Without it every AUROC is one minus the right value.
 - LightGBM and CatBoost engines, tested 20 Nov on the six tuning projects (lightgbm 4.7.0, catboost 1.2.10, bonsai 0.4.1; Mac only). Both need `library(bonsai)` besides the `set_engine()` line, so the Add box no longer says "changes one line" (reworded 22 Nov, author). LightGBM: runs unchanged, no warnings, results repeat. CatBoost: not on CRAN (GitHub release); ignores `min_n` under its default symmetric trees, without a warning; results change with the seed; below 200 trees the search scores the first trees of a longer fit, which is not the model a fit at that size gives. `min_n` maps to `min_child_weight` in XGBoost but to `min_data_in_leaf` in LightGBM and CatBoost.
@@ -2338,113 +2343,113 @@ measure_impurity <- function(y, w) {
 # The purest question for a group of study effects: the search that Listing 14
 # starts on power, finished for every predictor and every midpoint
 find_split <- function(x, y, w) {
-  gini_best <- measure_impurity(y, w)
-  pred_best <- NA
-  cut_best <- NA
-  for (pred_nme in names(x)) {
-    values <- sort(unique(x[[pred_nme]]))
-    cuts <- (values[-1] + values[-length(values)]) / 2
+  gini_bst <- measure_impurity(y, w)
+  x_bst <- NA
+  cut_bst <- NA
+  for (x_nm in names(x)) {
+    vals <- sort(unique(x[[x_nm]]))
+    cuts <- (vals[-1] + vals[-length(vals)]) / 2
     for (cut in cuts) {
-      left <- x[[pred_nme]] < cut
+      lft <- x[[x_nm]] < cut
       # rpart's default: at least 7 study effects on each side (minbucket)
-      if (sum(left) < 7 || sum(!left) < 7) {
+      if (sum(lft) < 7 || sum(!lft) < 7) {
         next
       }
-      w_left <- sum(w[left])
-      w_right <- sum(w[!left])
-      gini_left <- measure_impurity(y[left], w[left])
-      gini_right <- measure_impurity(y[!left], w[!left])
-      gini_split <- (w_left * gini_left + w_right * gini_right) / sum(w)
-      if (gini_split < gini_best) {
-        gini_best <- gini_split
-        pred_best <- pred_nme
-        cut_best <- cut
+      w_lft <- sum(w[lft])
+      w_rgt <- sum(w[!lft])
+      gini_lft <- measure_impurity(y[lft], w[lft])
+      gini_rgt <- measure_impurity(y[!lft], w[!lft])
+      gini_splt <- (w_lft * gini_lft + w_rgt * gini_rgt) / sum(w)
+      if (gini_splt < gini_bst) {
+        gini_bst <- gini_splt
+        x_bst <- x_nm
+        cut_bst <- cut
       }
     }
   }
-  list(pred_nme = pred_best, cut = cut_best)
+  list(prd_nm = x_bst, cut = cut_bst)
 }
 
 # A tree: the purest question, then a tree one level shallower on each side
 grow_tree <- function(x, y, w, max_depth) {
   # A leaf predicts the class that carries more than half of its weight, and
   # keeps n_fx, the number of study effects in its group
-  p_success <- sum(w[y == "success"]) / sum(w)
+  p_scs <- sum(w[y == "success"]) / sum(w)
   leaf <- list(
-    class = if (p_success > 0.5) "success" else "failure",
+    class = if (p_scs > 0.5) "success" else "failure",
     n_fx = length(y)
   )
   # rpart's default: no split for fewer than 20 study effects (minsplit)
   if (max_depth == 0 || length(y) < 20) {
     return(leaf)
   }
-  question <- find_split(x, y, w)
+  qstn <- find_split(x, y, w)
   # No split makes the group purer: it stays a leaf
-  if (is.na(question[["pred_nme"]])) {
+  if (is.na(qstn[["prd_nm"]])) {
     return(leaf)
   }
-  left <- x[[question[["pred_nme"]]]] < question[["cut"]]
+  lft <- x[[qstn[["prd_nm"]]]] < qstn[["cut"]]
   list(
-    pred_nme = question[["pred_nme"]],
-    cut = question[["cut"]],
-    left = grow_tree(x[left, ], y[left], w[left], max_depth - 1),
-    right = grow_tree(x[!left, ], y[!left], w[!left], max_depth - 1)
+    prd_nm = qstn[["prd_nm"]],
+    cut = qstn[["cut"]],
+    left = grow_tree(x[lft, ], y[lft], w[lft], max_depth - 1),
+    right = grow_tree(x[!lft, ], y[!lft], w[!lft], max_depth - 1)
   )
 }
 
 # The class of each study effect: follow the questions down to a leaf
 predict_tree <- function(tree, x) {
   # A leaf: every study effect that reaches it gets its class
-  if (is.null(tree[["pred_nme"]])) {
+  if (is.null(tree[["prd_nm"]])) {
     return(rep(tree[["class"]], nrow(x)))
   }
-  left <- x[[tree[["pred_nme"]]]] < tree[["cut"]]
-  y_pred <- character(nrow(x))
-  y_pred[left] <- predict_tree(tree[["left"]], x[left, ])
-  y_pred[!left] <- predict_tree(tree[["right"]], x[!left, ])
-  y_pred
+  lft <- x[[tree[["prd_nm"]]]] < tree[["cut"]]
+  y_prd <- character(nrow(x))
+  y_prd[lft] <- predict_tree(tree[["left"]], x[lft, ])
+  y_prd[!lft] <- predict_tree(tree[["right"]], x[!lft, ])
+  y_prd
 }
 
 # Depth 1 under the equal weights D1: a stump, and its question
-cstump_craft <- grow_tree(train[, pred_nms], y_train, D1, max_depth = 1)
-cstump_craft[c("pred_nme", "cut")]
+cstp_crft <- grow_tree(trn[, x_nms], y_trn, D1, max_depth = 1)
+cstp_crft[c("prd_nm", "cut")]
 
 # Depth 3 under D2, the weights of round 2 in Listing 24: its questions with
 # four significant digits, and each leaf with its class and n_fx
-tree_craft <- grow_tree(train[, pred_nms], y_train, D2, max_depth = 3)
-str(tree_craft, digits.d = 4)
+tree_crft <- grow_tree(trn[, x_nms], y_trn, D2, max_depth = 3)
+str(tree_crft, digits.d = 4)
 
 # Verification: the question of the first stump h1, Listing 19
-cstump_craft[["pred_nme"]] == h1$frame$var[1]
-all.equal(cstump_craft[["cut"]], h1$splits[1, "index"])
+cstp_crft[["prd_nm"]] == h1$frame$var[1]
+all.equal(cstp_crft[["cut"]], h1$splits[1, "index"])
 
 # Verification: the first question is the stump of round 2 in Listing 24
-tree_craft[["pred_nme"]] == ada_diy$t2$h$frame$var[1]
-all.equal(tree_craft[["cut"]], ada_diy$t2$h$splits[1, "index"])
+tree_crft[["prd_nm"]] == ada_diy$t2$h$frame$var[1]
+all.equal(tree_crft[["cut"]], ada_diy$t2$h$splits[1, "index"])
 
 # Verification: rpart's tree with the same weights and depth, told to keep
 # every split (cp = -1) and to skip its internal cross-validation (xval = 0)
 tree_rpart <- rpart::rpart(
   replicate ~ .,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   method = "class",
   maxdepth = 3,
   weights = D2,
   cp = -1,
   xval = 0
 )
-y_retro_rpart <- as.character(
-  predict(tree_rpart, newdata = train[, pred_nms], type = "class")
+y_rtr_rpart <- as.character(
+  predict(tree_rpart, newdata = trn[, x_nms], type = "class")
 )
-y_pred_rpart <- as.character(
-  predict(tree_rpart, newdata = test[, pred_nms], type = "class")
+y_prd_rpart <- as.character(
+  predict(tree_rpart, newdata = tst[, x_nms], type = "class")
 )
 
 # The same number of questions, the same retrodictions and test predictions
-sum(grepl("pred_nme", names(unlist(tree_craft)))) ==
+sum(grepl("prd_nm", names(unlist(tree_crft)))) ==
   sum(tree_rpart$frame$var != "<leaf>")
-identical(predict_tree(tree_craft, train[, pred_nms]), y_retro_rpart)
-identical(predict_tree(tree_craft, test[, pred_nms]), y_pred_rpart)
+identical(predict_tree(tree_crft, trn[, x_nms]), y_rtr_rpart)
+identical(predict_tree(tree_crft, tst[, x_nms]), y_prd_rpart)
 ```
 
 Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first question is that stump: power at 0.547. Three more questions follow, one on power and two on sample size. In the printout, `left` holds the study effects below the cut and `right` those at or above it. Each leaf also shows `n_fx`, the number of study effects it holds. After two questions in a row, three of the four groups stay leaves: they hold 7, 19 and 10 study effects, fewer than 20 (`minsplit`). The fourth splits once more, into 94 and 11. Each leaf predicts the class that carries more than half of its weight, which need not be the class of most of its study effects. The tree asks as many questions as the tree of `rpart()`, and all retrodictions and test predictions match.
@@ -2452,12 +2457,12 @@ Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first 
 
 ::: {.callout-note title="Check in tutorial"}
 - **Verified.** All 7 checks of `tree-craft` print `TRUE` after Listing 31 and its package solution (1 Dec; adatutor 1.0.0 from source, rpart 4.1.27, R 4.6.2). They also print `TRUE` after all 75 earlier chunks of the script, which ran without error and left the objects the chunk reads as they were after Listing 31. Under weights of 1, `D1`, `D2`, the round-10 weights of Listing 24 (replayed from `ada_diy`) and the random weights of Listing 16, at depths 1 to 5, all 25 trees of `grow_tree()` matched `rpart(cp = -1, xval = 0)` in their questions (predictor and exact cut), leaf classes, retrodictions and test predictions.
-- **Numbers in the paragraph.** First question `power.o` at 0.5466, then `power.o` at 0.4164, `n.o` at 399.5 and `n.o` at 186. After two questions in a row, the four groups hold 7, 19, 105 and 10 study effects; the five leaves hold 7, 19, 94, 11 and 10. The listing prints these five as `n_fx`, in this order, and the paragraph gives them; the group of 105 is not printed, because it splits again. The five `n_fx` equal `tree_rpart$frame$n` leaf by leaf and sum to 141, `nrow(train)`; `rpart()` lists its leaves in another order (19, 7, 11, 94, 10). The leaves hold 3, 1, 52, 3 and 8 successes. Only in the leaf of 7 does the class by weight (success, 0.670 of its weight) differ from the class of most study effects (failure, 4 of 7). `print(tree_rpart)` shows the same sizes, but lists the side at or above the cut first at two of the four splits (24 of the 25 trees above do this at least once). Only the group of 19 would split without `minsplit` (`find_split()` asks `power.o < 0.5188`); the groups of 7 and 10 cannot leave 7 on each side.
-- **Display.** `str(tree_craft, digits.d = 4)` shows the questions with their sides and leaves, each leaf with its class and `n_fx`, in 27 lines. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 70 lines.
+- **Numbers in the paragraph.** First question `power.o` at 0.5466, then `power.o` at 0.4164, `n.o` at 399.5 and `n.o` at 186. After two questions in a row, the four groups hold 7, 19, 105 and 10 study effects; the five leaves hold 7, 19, 94, 11 and 10. The listing prints these five as `n_fx`, in this order, and the paragraph gives them; the group of 105 is not printed, because it splits again. The five `n_fx` equal `tree_rpart$frame$n` leaf by leaf and sum to 141, `nrow(trn)`; `rpart()` lists its leaves in another order (19, 7, 11, 94, 10). The leaves hold 3, 1, 52, 3 and 8 successes. Only in the leaf of 7 does the class by weight (success, 0.670 of its weight) differ from the class of most study effects (failure, 4 of 7). `print(tree_rpart)` shows the same sizes, but lists the side at or above the cut first at two of the four splits (24 of the 25 trees above do this at least once). Only the group of 19 would split without `minsplit` (`find_split()` asks `power.o < 0.5188`); the groups of 7 and 10 cannot leave 7 on each side.
+- **Display.** `str(tree_crft, digits.d = 4)` shows the questions with their sides and leaves, each leaf with its class and `n_fx`, in 27 lines. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 70 lines.
 - **The name `n_fx`.** The leaf element takes the name that Listing 4 gives the number of study effects (`n_fx <- nrow(df)`). `rpart()` calls the same count `n` (`frame$n`); the leaf does not, because `n` would sit next to the predictor `n.o` (sample size).
 - **Defaults.** The functions copy `minsplit = 20` and `minbucket = 7` from `rpart.control()`. The check tree keeps every split with `cp = -1`, and `xval = 0` only skips rpart's cross-validation: with `xval = 10`, all 25 trees above are the same (`frame`, `splits` and `where`).
 - **The 1 percent rule.** The prose states rpart's default `cp` rule for stumps, which a reader who pastes `grow_tree()` into Listing 24 needs. With the rule (keep a stump's split only if it lowers the root's weighted error by more than 1 percent of that error), AdaBoost with `grow_tree(max_depth = 1)` and `predict_tree()` reproduces all 1,000 model weights of Listing 24 exactly (`identical()`), the same stump in every round, and its 97 rounds without a split (Module 4). Without the rule, every round splits, and the model weights part from those of Listing 24 at round 164.
-- **Ties.** In an exact tie, the functions keep the first split in the order of `pred_nms` and the cuts, while `rpart()` keeps the one its own arithmetic rounds higher. Under random weights (normalized `runif(m)`, seeds 1 to 1,000, depths 1 to 4: 4,000 trees), this changed a question in 51 trees, from 38 of the 1,000 weightings: `effect_size.o` for the functions against `n.o` for `rpart()` in 50, `power.o` against `p_value.o` in 1. None of these ties was at the first question. Each was in a group of 20 to 34 study effects, after two or three questions in a row, and there the two questions split the group the same way, but with the sides swapped. The functions' Gini impurities of the two were exactly equal, and rpart's improvement of its own split was higher by less than 3e-13 of its value. The retrodictions and test predictions matched in all 51, but new study effects can go another way: in 5 of the 51 trees, one study effect of the unused validation set got a different prediction.
+- **Ties.** In an exact tie, the functions keep the first split in the order of `x_nms` and the cuts, while `rpart()` keeps the one its own arithmetic rounds higher. Under random weights (normalized `runif(m)`, seeds 1 to 1,000, depths 1 to 4: 4,000 trees), this changed a question in 51 trees, from 38 of the 1,000 weightings: `effect_size.o` for the functions against `n.o` for `rpart()` in 50, `power.o` against `p_value.o` in 1. None of these ties was at the first question. Each was in a group of 20 to 34 study effects, after two or three questions in a row, and there the two questions split the group the same way, but with the sides swapped. The functions' Gini impurities of the two were exactly equal, and rpart's improvement of its own split was higher by less than 3e-13 of its value. The retrodictions and test predictions matched in all 51, but new study effects can go another way: in 5 of the 51 trees, one study effect of the unused validation set got a different prediction.
 - **Leaf probabilities.** Under weights that sum to 1, the class probabilities of `rpart()` differ from the weighted shares, by up to 0.11 in the 4,025 trees above (the 25 and the 4,000; success at `h1`'s root: 0.450, not 0.475). The cause is a line in `rpart()` (rpart 4.1.27) that scales each class by `prior / pmax(1, counts)`, with `counts` the class weight totals, so totals below 1 count as 1.
 - **Classes.** This formula reproduced rpart's probabilities in all 22,128 leaves of the 4,025 trees, but `predict(type = "class")` reads the class from `frame$yval`, not from these probabilities: in 421 leaves, `yval` is not the class with the higher probability. `yval` was the weighted majority in every leaf. The functions' leaf classes matched rpart's in all 3,974 trees with the same questions, and the retrodictions and test predictions matched in all 4,025. AdaBoost uses only the classes.
 - **Not verified.** A leaf with exactly half its weight on successes, where the functions predict failure (no leaf in these runs had exactly half; the closest was 0.0000053 away). Also: missing predictor values, predictors that are not numeric, depths above 5, other data, and the `cp` rule inside deeper trees.
@@ -2482,40 +2487,40 @@ Compute the AUROC of Listing 31 by hand, on the margin and on the class labels.
 ```{r auroc-craft}
 # The AUROC by hand: the share of success-failure pairs that the margin
 # ranks correctly; a tie counts as half
-mgn_success <- y_pred_mgn[y_test == "success"]
-mgn_failure <- y_pred_mgn[y_test == "failure"]
-mgn_diff <- outer(mgn_success, mgn_failure, "-")
-auroc_craft <- mean((mgn_diff > 0) + 0.5 * (mgn_diff == 0))
-auroc_craft
+mgn_scs <- y_prd_mgn[y_tst == "success"]
+mgn_flr <- y_prd_mgn[y_tst == "failure"]
+mgn_diff <- outer(mgn_scs, mgn_flr, "-")
+auroc_crft <- mean((mgn_diff > 0) + 0.5 * (mgn_diff == 0))
+auroc_crft
 
 # One row per success, one column per failure: every pair once
 dim(mgn_diff)
 
 # The same four lines on the class labels
-cls_success <- y_pred_cls[y_test == "success"]
-cls_failure <- y_pred_cls[y_test == "failure"]
-cls_diff <- outer(cls_success, cls_failure, "-")
-auroc_cls_craft <- mean((cls_diff > 0) + 0.5 * (cls_diff == 0))
-auroc_cls_craft
+cls_scs <- y_prd_cls[y_tst == "success"]
+cls_flr <- y_prd_cls[y_tst == "failure"]
+cls_diff <- outer(cls_scs, cls_flr, "-")
+auroc_cls_crft <- mean((cls_diff > 0) + 0.5 * (cls_diff == 0))
+auroc_cls_crft
 
 # The number of tied pairs, on the margin and on the class labels
 sum(mgn_diff == 0)
 sum(cls_diff == 0)
 
 # Verification: auroc() on the margin
-all.equal(auroc_craft, auroc(y_test, y_pred_mgn))
+all.equal(auroc_crft, auroc(y_tst, y_prd_mgn))
 
 # Verification: on the class labels, the balanced accuracy of Listing 31 and
 # auroc() on the labels
-all.equal(auroc_cls_craft, (sens + spec) / 2)
-all.equal(auroc_cls_craft, auroc(y_test, y_pred_cls))
+all.equal(auroc_cls_crft, (sns + spc) / 2)
+all.equal(auroc_cls_crft, auroc(y_tst, y_prd_cls))
 ```
 :::
 
 ::: {.callout-note title="Check in tutorial"}
 - **Verified.** All 3 checks print `TRUE` after Listing 31 and its package solution (adatutor 1.0.0 from source), also with the trees appendix run first. On the margin, the 240 pairs of 15 successes and 16 failures give 0.7 by hand, from `auroc()` and from `PRROC::roc.curve()`, with no tied pairs.
-- **On the class labels.** The by-hand share, `auroc(y_test, y_pred_cls)` and `(sens + spec) / 2` all give 0.6104167, with 117 tied pairs. Sensitivity is 8 of 15 and specificity 11 of 16: 88 pairs right, 40 + 77 = 117 ties, and 35 wrong.
-- **Why the labels give the balanced accuracy.** The share is `(TP * TN + 0.5 * (TP * FP + FN * TN)) / (P * N)`, which equals `(sens + spec) / 2` for any labels. The algebra is ours, and the numbers come from the run.
+- **On the class labels.** The by-hand share, `auroc(y_tst, y_prd_cls)` and `(sns + spc) / 2` all give 0.6104167, with 117 tied pairs. Sensitivity is 8 of 15 and specificity 11 of 16: 88 pairs right, 40 + 77 = 117 ties, and 35 wrong.
+- **Why the labels give the balanced accuracy.** The share is `(TP * TN + 0.5 * (TP * FP + FN * TN)) / (P * N)`, which equals `(sns + spc) / 2` for any labels. The algebra is ours, and the numbers come from the run.
 - **Not verified.** Data other than this test set, missing margins or labels (none here), and run time and memory on large data, where `outer()` builds one cell per pair.
 :::
 
@@ -2537,41 +2542,41 @@ One layer out: the LOGO-CV of Listing 32 written out in place of `logo_cv()` (un
 ```{r listing-34-diy}
 # The grid again, with the LOGO-CV of Listing 32 written out in place of
 # logo_cv()
-ada_hgrid_diy <- ada_hgrid[, c("depth", "n_iter", "eta")]
-ada_hgrid_diy[proj_nms] <- NA_real_
-for (i in seq_len(nrow(ada_hgrid_diy))) {
-  for (rp in proj_nms) {
+ada_grd_diy <- ada_grd[, c("depth", "n_iter", "eta")]
+ada_grd_diy[prj_nms] <- NA_real_
+for (i in seq_len(nrow(ada_grd_diy))) {
+  for (rp in prj_nms) {
     # Training and test set
-    test_cv <- df_split[[rp]]
-    train_cv <- df_noholz[df_noholz$pid != rp, ]
+    tst_cv <- df_splt[[rp]]
+    trn_cv <- df_noholz[df_noholz$pid != rp, ]
     # The weak learner at this depth, boosted at this setting
     h_cv <- rpart::rpart(
       replicate ~ .,
-      data = train_cv[, voi_nms],
+      data = trn_cv[, voi_nms],
       method = "class",
-      maxdepth = ada_hgrid_diy$depth[i],
+      maxdepth = ada_grd_diy$depth[i],
       parms = list(split = "gini"),
       model = TRUE
     )
     ada_cv <- h_cv |>
       adaboost(
-        n_iter = ada_hgrid_diy$n_iter[i],
-        eta = ada_hgrid_diy$eta[i],
+        n_iter = ada_grd_diy$n_iter[i],
+        eta = ada_grd_diy$eta[i],
         verbose = FALSE
       )
     # The AUROC of the held-out project, scored on the margin
-    y_cv <- predict(
+    y_prd_mgn_cv <- predict(
       ada_cv,
-      newdata = test_cv[, pred_nms],
+      newdata = tst_cv[, x_nms],
       type = "margin",
       verbose = FALSE
     )
-    ada_hgrid_diy[[rp]][i] <- auroc(test_cv[, out_nme], y_cv)
+    ada_grd_diy[[rp]][i] <- auroc(tst_cv[, y_nm], y_prd_mgn_cv)
   }
 }
 
 # The same 18 by 6 AUROCs as Listing 34
-all.equal(ada_hgrid_diy[proj_nms], ada_hgrid[proj_nms])
+all.equal(ada_grd_diy[prj_nms], ada_grd[prj_nms])
 ```
 
 All layers out: the boosting rounds of Listing 24 and the margin of Listing 28 pasted in as well (under 5 minutes).
@@ -2579,53 +2584,53 @@ All layers out: the boosting rounds of Listing 24 and the margin of Listing 28 p
 ```{r listing-34-craft}
 # The grid again, with the by-hand steps of Modules 2, 3, 5 and 6 pasted
 # into the loop over the settings
-ada_hgrid_craft <- ada_hgrid[, c("depth", "n_iter", "eta")]
-ada_hgrid_craft[proj_nms] <- NA_real_
-for (i in seq_len(nrow(ada_hgrid_craft))) {
+ada_grd_crft <- ada_grd[, c("depth", "n_iter", "eta")]
+ada_grd_crft[prj_nms] <- NA_real_
+for (i in seq_len(nrow(ada_grd_crft))) {
   # Module 6, Listing 32: each project is the test set once
-  for (rp in proj_nms) {
-    test_cv <- df_split[[rp]]
-    train_cv <- df_noholz[df_noholz$pid != rp, ]
-    y_train_cv <- train_cv[, out_nme]
-    m_cv <- nrow(train_cv)
+  for (rp in prj_nms) {
+    tst_cv <- df_splt[[rp]]
+    trn_cv <- df_noholz[df_noholz$pid != rp, ]
+    y_trn_cv <- trn_cv[, y_nm]
+    m_cv <- nrow(trn_cv)
     # Module 3, Listing 24: the boosting rounds at this setting, the tree of
     # Module 2, Listing 12 at this depth
-    ada_cv <- vector("list", ada_hgrid_craft$n_iter[i])
+    ada_cv <- vector("list", ada_grd_crft$n_iter[i])
     D <- rep(1, m_cv) / m_cv
-    for (t in seq_len(ada_hgrid_craft$n_iter[i])) {
+    for (t in seq_len(ada_grd_crft$n_iter[i])) {
       h <- rpart::rpart(
         replicate ~ .,
-        data = train_cv[, voi_nms],
+        data = trn_cv[, voi_nms],
         method = "class",
-        maxdepth = ada_hgrid_craft$depth[i],
+        maxdepth = ada_grd_crft$depth[i],
         weights = D
       )
-      y_retro <- predict(h, newdata = train_cv[, pred_nms], type = "class")
-      epsilon <- sum(D * (y_retro != y_train_cv))
-      alpha <- 0.5 * log((1 - epsilon) / epsilon) * ada_hgrid_craft$eta[i]
-      chi <- (y_retro == y_train_cv) * 1 + (y_retro != y_train_cv) * -1
-      D_raw <- D * exp(-alpha * chi)
+      y_rtr <- predict(h, newdata = trn_cv[, x_nms], type = "class")
+      eps <- sum(D * (y_rtr != y_trn_cv))
+      alp <- 0.5 * log((1 - eps) / eps) * ada_grd_crft$eta[i]
+      chi <- (y_rtr == y_trn_cv) * 1 + (y_rtr != y_trn_cv) * -1
+      D_raw <- D * exp(-alp * chi)
       D <- D_raw / sum(D_raw)
-      ada_cv[[t]] <- list(h = h, alpha = alpha)
+      ada_cv[[t]] <- list(h = h, alpha = alp)
     }
     # Module 5, Listing 28: the margin on the held-out project
     h_cv <- lapply(ada_cv, "[[", "h")
-    alpha_cv <- sapply(ada_cv, "[[", "alpha")
-    y_pred_cstp <- sapply(
+    alp_cv <- sapply(ada_cv, "[[", "alpha")
+    y_prd_cstp <- sapply(
       h_cv,
       predict,
-      newdata = test_cv[, pred_nms],
+      newdata = tst_cv[, x_nms],
       type = "vector"
     )
-    y_pred_1m1 <- 2 * y_pred_cstp - 3
-    pred_mgn_cv <- as.vector(alpha_cv %*% t(y_pred_1m1))
+    y_prd_1m1 <- 2 * y_prd_cstp - 3
+    y_prd_mgn_cv <- as.vector(alp_cv %*% t(y_prd_1m1))
     # Module 6, Listing 31: the AUROC of the held-out project
-    ada_hgrid_craft[[rp]][i] <- auroc(test_cv[, out_nme], pred_mgn_cv)
+    ada_grd_crft[[rp]][i] <- auroc(tst_cv[, y_nm], y_prd_mgn_cv)
   }
 }
 
 # The same 18 by 6 AUROCs as Listing 34
-all.equal(ada_hgrid_craft[proj_nms], ada_hgrid[proj_nms])
+all.equal(ada_grd_crft[prj_nms], ada_grd[prj_nms])
 ```
 :::
 
@@ -2639,109 +2644,112 @@ Run the same nested cross-validation with every step by hand (about 25 minutes).
 ```{r listing-36-craft}
 # The nested search of Listing 36 again, with the by-hand steps of Modules 2,
 # 3, 5 and 6 pasted into the loops
-auroc_nested_craft <- setNames(rep(NA_real_, length(proj_all)), proj_all)
-winners_craft <- list()
+auroc_nst_crft <- setNames(
+  rep(NA_real_, length(prj_nms_all)),
+  prj_nms_all
+)
+wnrs_crft <- list()
 # Outer loop: each project is held out once and scored once
-for (rp in proj_all) {
+for (rp in prj_nms_all) {
   # Progress report, one line per project
   cat("Held-out project:", rp, "\n")
   # The held-out project leaves the data, so the search cannot see it
-  train_cv <- df[df$pid != rp, ]
-  test_cv <- df[df$pid == rp, ]
+  trn_cv <- df[df$pid != rp, ]
+  tst_cv <- df[df$pid == rp, ]
   # Module 7: the grid search of Listing 34 on the other six projects
-  proj_inner <- setdiff(proj_all, rp)
-  ada_hgrid_inner <- ada_hgrid[, c("depth", "n_iter", "eta")]
-  ada_hgrid_inner[proj_inner] <- NA_real_
-  for (i in seq_len(nrow(ada_hgrid_inner))) {
+  prj_inr <- setdiff(prj_nms_all, rp)
+  ada_grd_inr <- ada_grd[, c("depth", "n_iter", "eta")]
+  ada_grd_inr[prj_inr] <- NA_real_
+  for (i in seq_len(nrow(ada_grd_inr))) {
     # Module 6, Listing 32: each of the six is the inner test set once
-    for (ip in proj_inner) {
-      test_inner <- train_cv[train_cv$pid == ip, ]
-      train_inner <- train_cv[train_cv$pid != ip, ]
-      y_train_inner <- train_inner[, out_nme]
-      m_inner <- nrow(train_inner)
+    for (ip in prj_inr) {
+      tst_inr <- trn_cv[trn_cv$pid == ip, ]
+      trn_inr <- trn_cv[trn_cv$pid != ip, ]
+      y_trn_inr <- trn_inr[, y_nm]
+      m_inr <- nrow(trn_inr)
       # Module 3, Listing 24: the boosting rounds at this setting, the tree of
       # Module 2, Listing 12 at this depth
-      ada_inner <- vector("list", ada_hgrid_inner$n_iter[i])
-      D <- rep(1, m_inner) / m_inner
-      for (t in seq_len(ada_hgrid_inner$n_iter[i])) {
+      ada_inr <- vector("list", ada_grd_inr$n_iter[i])
+      D <- rep(1, m_inr) / m_inr
+      for (t in seq_len(ada_grd_inr$n_iter[i])) {
         h <- rpart::rpart(
           replicate ~ .,
-          data = train_inner[, voi_nms],
+          data = trn_inr[, voi_nms],
           method = "class",
-          maxdepth = ada_hgrid_inner$depth[i],
+          maxdepth = ada_grd_inr$depth[i],
           weights = D
         )
-        y_retro <- predict(h, newdata = train_inner[, pred_nms], type = "class")
-        epsilon <- sum(D * (y_retro != y_train_inner))
-        alpha <- 0.5 * log((1 - epsilon) / epsilon) * ada_hgrid_inner$eta[i]
-        chi <- (y_retro == y_train_inner) * 1 + (y_retro != y_train_inner) * -1
-        D_raw <- D * exp(-alpha * chi)
+        y_rtr <- predict(h, newdata = trn_inr[, x_nms], type = "class")
+        eps <- sum(D * (y_rtr != y_trn_inr))
+        alp <- 0.5 * log((1 - eps) / eps) * ada_grd_inr$eta[i]
+        chi <- (y_rtr == y_trn_inr) * 1 + (y_rtr != y_trn_inr) * -1
+        D_raw <- D * exp(-alp * chi)
         D <- D_raw / sum(D_raw)
-        ada_inner[[t]] <- list(h = h, alpha = alpha)
+        ada_inr[[t]] <- list(h = h, alpha = alp)
       }
       # Module 5, Listing 28: the margin on the inner held-out project
-      h_inner <- lapply(ada_inner, "[[", "h")
-      alpha_inner <- sapply(ada_inner, "[[", "alpha")
-      y_pred_cstp <- sapply(
-        h_inner,
+      h_inr <- lapply(ada_inr, "[[", "h")
+      alp_inr <- sapply(ada_inr, "[[", "alpha")
+      y_prd_cstp <- sapply(
+        h_inr,
         predict,
-        newdata = test_inner[, pred_nms],
+        newdata = tst_inr[, x_nms],
         type = "vector"
       )
-      y_pred_1m1 <- 2 * y_pred_cstp - 3
-      pred_mgn_inner <- as.vector(alpha_inner %*% t(y_pred_1m1))
+      y_prd_1m1 <- 2 * y_prd_cstp - 3
+      y_prd_mgn_inr <- as.vector(alp_inr %*% t(y_prd_1m1))
       # Module 6, Listing 31: the AUROC of the inner held-out project
-      ada_hgrid_inner[[ip]][i] <- auroc(test_inner[, out_nme], pred_mgn_inner)
+      ada_grd_inr[[ip]][i] <- auroc(tst_inr[, y_nm], y_prd_mgn_inr)
     }
   }
   # The winner: the highest lower, the mean over the inner folds minus their SD
-  auroc_inner <- as.matrix(ada_hgrid_inner[proj_inner])
-  lower_inner <- rowMeans(auroc_inner) - apply(auroc_inner, 1, sd)
-  winners_craft[[rp]] <- ada_hgrid[
-    which.max(lower_inner),
+  auroc_inr <- as.matrix(ada_grd_inr[prj_inr])
+  lwr_inr <- rowMeans(auroc_inr) - apply(auroc_inr, 1, sd)
+  wnrs_crft[[rp]] <- ada_grd[
+    which.max(lwr_inr),
     c("depth", "n_iter", "eta")
   ]
   # Module 3, Listing 24 again: the winning setting, boosted on all six projects
-  y_train_cv <- train_cv[, out_nme]
-  m_cv <- nrow(train_cv)
-  ada_cv <- vector("list", winners_craft[[rp]]$n_iter)
+  y_trn_cv <- trn_cv[, y_nm]
+  m_cv <- nrow(trn_cv)
+  ada_cv <- vector("list", wnrs_crft[[rp]]$n_iter)
   D <- rep(1, m_cv) / m_cv
-  for (t in seq_len(winners_craft[[rp]]$n_iter)) {
+  for (t in seq_len(wnrs_crft[[rp]]$n_iter)) {
     h <- rpart::rpart(
       replicate ~ .,
-      data = train_cv[, voi_nms],
+      data = trn_cv[, voi_nms],
       method = "class",
-      maxdepth = winners_craft[[rp]]$depth,
+      maxdepth = wnrs_crft[[rp]]$depth,
       weights = D
     )
-    y_retro <- predict(h, newdata = train_cv[, pred_nms], type = "class")
-    epsilon <- sum(D * (y_retro != y_train_cv))
-    alpha <- 0.5 * log((1 - epsilon) / epsilon) * winners_craft[[rp]]$eta
-    chi <- (y_retro == y_train_cv) * 1 + (y_retro != y_train_cv) * -1
-    D_raw <- D * exp(-alpha * chi)
+    y_rtr <- predict(h, newdata = trn_cv[, x_nms], type = "class")
+    eps <- sum(D * (y_rtr != y_trn_cv))
+    alp <- 0.5 * log((1 - eps) / eps) * wnrs_crft[[rp]]$eta
+    chi <- (y_rtr == y_trn_cv) * 1 + (y_rtr != y_trn_cv) * -1
+    D_raw <- D * exp(-alp * chi)
     D <- D_raw / sum(D_raw)
-    ada_cv[[t]] <- list(h = h, alpha = alpha)
+    ada_cv[[t]] <- list(h = h, alpha = alp)
   }
   # Module 5, Listing 28 again: the margin on the held-out project
   h_cv <- lapply(ada_cv, "[[", "h")
-  alpha_cv <- sapply(ada_cv, "[[", "alpha")
-  y_pred_cstp <- sapply(
+  alp_cv <- sapply(ada_cv, "[[", "alpha")
+  y_prd_cstp <- sapply(
     h_cv,
     predict,
-    newdata = test_cv[, pred_nms],
+    newdata = tst_cv[, x_nms],
     type = "vector"
   )
-  y_pred_1m1 <- 2 * y_pred_cstp - 3
-  pred_mgn_cv <- as.vector(alpha_cv %*% t(y_pred_1m1))
+  y_prd_1m1 <- 2 * y_prd_cstp - 3
+  y_prd_mgn_cv <- as.vector(alp_cv %*% t(y_prd_1m1))
   # Module 6, Listing 31 again: the held-out project, scored once
-  auroc_nested_craft[[rp]] <- auroc(test_cv[, out_nme], pred_mgn_cv)
+  auroc_nst_crft[[rp]] <- auroc(tst_cv[, y_nm], y_prd_mgn_cv)
 }
 
 # The same seven AUROCs as Listing 36
-all.equal(auroc_nested_craft, auroc_nested_diy)
+all.equal(auroc_nst_crft, auroc_nst_diy)
 
 # The same seven winners as Listing 36
-identical(do.call(rbind, winners_craft), do.call(rbind, winners_diy))
+identical(do.call(rbind, wnrs_crft), do.call(rbind, wnrs_diy))
 ```
 :::
 

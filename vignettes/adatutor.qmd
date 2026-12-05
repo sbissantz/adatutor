@@ -96,13 +96,13 @@ size and p-value. Our outcome is a binary measure of replication success.
 ```{r}
 #| label: names
 # Reviewer metrics (names)
-pred_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
+x_nms <- c("power.o", "effect_size.o", "n.o", "p_value.o")
 
 # Outcome variable (name)
-out_nme <- "replicate"
+y_nm <- "replicate"
 
 # Variables of interest (names)
-voi_nms <- c(pred_nms, out_nme)
+voi_nms <- c(x_nms, y_nm)
 
 # Shorten 'altmext'
 df <- altmext
@@ -166,10 +166,10 @@ A standard random split:
 #| label: random-split
 # Simple random split
 set.seed(112)
-split_rnd <- partition(df, prop = 0.7)
+splt_rnd <- partition(df, prop = 0.7)
 
 # Set sizes
-vapply(split_rnd, nrow, integer(1))
+vapply(splt_rnd, nrow, integer(1))
 ```
 
 ### Stratified Split
@@ -181,14 +181,14 @@ about the share of successes of the whole data:
 #| label: stratified-split
 # Stratified split: the same call, told which variable to hold steady
 set.seed(112)
-split_strat_two <- partition(df, prop = 0.7, strata = "replicate")
-train <- split_strat_two$set1
-test <- split_strat_two$set2
+splt_strt_two <- partition(df, prop = 0.7, strata = "replicate")
+trn <- splt_strt_two$set1
+tst <- splt_strt_two$set2
 
 # Share of successes: whole data, training set, test set
 vapply(
-  list(df, train, test),
-  \(set) mean(set[, out_nme] == "success"),
+  list(df, trn, tst),
+  \(set) mean(set[, y_nm] == "success"),
   numeric(1)
 ) |>
   round(3)
@@ -203,14 +203,14 @@ validation and a test set:
 #| label: three-way-split
 # Stratified 70/15/15 split in one call
 set.seed(112)
-split_strat <- partition(
+splt_strt <- partition(
   df,
   prop = c(0.7, 0.15, 0.15),
   strata = "replicate"
 )
 
 # Set sizes
-vapply(split_strat, nrow, integer(1))
+vapply(splt_strt, nrow, integer(1))
 ```
 
 ### Shipped Splits
@@ -225,7 +225,7 @@ version 3.6.0. So the package ships the stratified 70/15/15 split of
 vapply(altmext_splits, nrow, integer(1))
 ```
 
-From here on, we fit on `train` and test on `test`, the stratified 70/30
+From here on, we fit on `trn` and test on `tst`, the stratified 70/30
 split.
 
 ## Adaptive Boosting
@@ -266,9 +266,9 @@ tree on reweighted data, so it needs the data the tree was grown on.
 ```{r}
 #| label: weak-learner
 # Fit the weak learner: one stump
-cstump <- rpart::rpart(
+cstp <- rpart::rpart(
   replicate ~ .,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   # Classification tree
   method = "class",
   # Maximum depth
@@ -295,7 +295,7 @@ off.
 ```{r}
 #| label: train
 # Boosted stumps and weights
-ada_fit <- cstump |> adaboost(n_iter = 10, eta = 1, verbose = FALSE)
+ada_fit <- cstp |> adaboost(n_iter = 10, eta = 1, verbose = FALSE)
 ```
 
 The fit is a list with one element per round. Each element holds the round's
@@ -318,7 +318,7 @@ of depth 2:
 # A deeper weak learner: trees of depth 2
 ada_deep <- rpart::rpart(
   replicate ~ .,
-  data = train[, voi_nms],
+  data = trn[, voi_nms],
   method = "class",
   maxdepth = 2,
   model = TRUE
@@ -338,10 +338,10 @@ default, it returns class labels: -1 for failure and 1 for success. Like
 ```{r}
 #| label: predict
 # Class labels on the test set
-y_pred_cls <- predict(ada_fit, newdata = test[, pred_nms], verbose = FALSE)
+y_prd_cls <- predict(ada_fit, newdata = tst[, x_nms], verbose = FALSE)
 
 # Predicted against actual outcomes
-table(y_pred_cls, test[, out_nme])
+table(y_prd_cls, tst[, y_nm])
 ```
 
 The class label is the sign of the *margin*, the weighted vote of all rounds.
@@ -351,16 +351,16 @@ The margin also says how sure the model is: the farther from 0, the surer.
 ```{r}
 #| label: margin
 # Margins on the test set
-y_pred_mgn <- predict(
+y_prd_mgn <- predict(
   ada_fit,
-  newdata = test[, pred_nms],
+  newdata = tst[, x_nms],
   type = "margin",
   verbose = FALSE
 )
-head(y_pred_mgn)
+head(y_prd_mgn)
 
 # The class labels are the signs of the margins
-all(sign(y_pred_mgn) == y_pred_cls)
+all(sign(y_prd_mgn) == y_prd_cls)
 ```
 
 Scoring the training data is a *retrodiction*, not a prediction: it shows how
@@ -372,7 +372,7 @@ this call:
 ```{r}
 #| label: retrodict
 # No newdata: the training data are scored
-y_retro_mgn <- predict(ada_fit, type = "margin", verbose = FALSE)
+y_rtr_mgn <- predict(ada_fit, type = "margin", verbose = FALSE)
 ```
 
 ## Performance Metrics
@@ -388,8 +388,8 @@ predicted probabilities.
 ```{r}
 #| label: confusion
 # Confusion matrix at a threshold of 0
-conf_mat <- confusion(test[, out_nme], score = y_pred_mgn)
-conf_mat
+cnf_mat <- confusion(tst[, y_nm], score = y_prd_mgn)
+cnf_mat
 ```
 
 `assess()` computes the usual metrics in one call:
@@ -397,7 +397,7 @@ conf_mat
 ```{r}
 #| label: assess
 # Performance metrics
-ada_assess <- assess(test[, out_nme], score = y_pred_mgn)
+ada_assess <- assess(tst[, y_nm], score = y_prd_mgn)
 ada_assess
 ```
 
@@ -420,7 +420,7 @@ because the others need the scores:
 print(ada_assess, digits = 2)
 
 # Threshold metrics from the confusion matrix alone
-assess(conf_mat)
+assess(cnf_mat)
 ```
 
 The metrics that read the ranking also have functions of their own.
@@ -433,14 +433,14 @@ above, so at `k = 10` the precision can fall between 0.9 and 1:
 ```{r}
 #| label: ranking-metrics
 # Area under the ROC curve
-auroc(test[, out_nme], y_pred_mgn)
+auroc(tst[, y_nm], y_prd_mgn)
 
 # Area under the precision-recall curve, and its baseline, the base rate
-auprc(test[, out_nme], y_pred_mgn)
-mean(test[, out_nme] == "success")
+auprc(tst[, y_nm], y_prd_mgn)
+mean(tst[, y_nm] == "success")
 
 # Precision among the top 1, 5 and 10 scores
-patk(test[, out_nme], y_pred_mgn, k = c(1, 5, 10))
+patk(tst[, y_nm], y_prd_mgn, k = c(1, 5, 10))
 ```
 
 Score the margin, not the class labels. Class labels have only two values, so
@@ -451,12 +451,12 @@ balanced accuracy:
 #| label: labels-pitfall
 # AUROC on class labels equals balanced accuracy
 c(
-  auroc_labels = auroc(test[, out_nme], y_pred_cls),
+  auroc_labels = auroc(tst[, y_nm], y_prd_cls),
   bacc = ada_assess[["bacc"]]
 )
 ```
 
-A test set of `r nrow(test)` study effects gives a rough estimate.
+A test set of `r nrow(tst)` study effects gives a rough estimate.
 `bootstrap()` shows how much each metric could move with other study effects.
 It resamples the test cases, scores each resample with `assess()`, and keeps
 the model fixed:
@@ -465,7 +465,7 @@ the model fixed:
 #| label: bootstrap-test
 # 95 percent bootstrap intervals, three of the metrics
 set.seed(112)
-ada_ci <- bootstrap(test[, out_nme], y_pred_mgn, n_resample = 1000)
+ada_ci <- bootstrap(tst[, y_nm], y_prd_mgn, n_resample = 1000)
 ada_ci[ada_ci$metric %in% c("auroc", "auprc", "bacc"), ]
 ```
 
@@ -668,7 +668,10 @@ forest's refits, which `logo_cv()` draws from the same random-number stream:
 #| eval: !expr rf_installed
 # LOGO-CV for a random forest at its defaults
 set.seed(112)
-rf_fit <- randomForest::randomForest(replicate ~ ., data = df_noholz[, voi_nms])
+rf_fit <- randomForest::randomForest(
+  replicate ~ .,
+  data = df_noholz[, voi_nms]
+)
 rf_logo <- logo_cv(rf_fit, data = df_noholz, group = "pid", verbose = FALSE)
 rf_logo
 ```
@@ -682,8 +685,8 @@ it with `nthreads = 1`: each refit runs on as many threads as the fit.
 #| eval: !expr xgb_installed
 # LOGO-CV for gradient boosting with XGBoost
 xgb_fit <- xgboost::xgboost(
-  x = df_noholz[, pred_nms],
-  y = df_noholz[, out_nme],
+  x = df_noholz[, x_nms],
+  y = df_noholz[, y_nm],
   nrounds = 50,
   max_depth = 2,
   learning_rate = 0.1,
@@ -693,7 +696,7 @@ xgb_logo <- logo_cv(
   xgb_fit,
   data = df_noholz,
   group = "pid",
-  outcome = out_nme,
+  outcome = y_nm,
   verbose = FALSE
 )
 xgb_logo
@@ -754,7 +757,7 @@ resulting setting. @bischl2023 review this and other search strategies. Here,
 ```{r}
 #| label: tune-grid
 # Eight settings: two depths, two numbers of rounds, two learning rates
-ada_hgrid <- expand.grid(
+ada_grd <- expand.grid(
   depth = 1:2,
   n_iter = c(10, 50),
   eta = c(1, 0.1)
@@ -763,7 +766,7 @@ ada_hgrid <- expand.grid(
 # One LOGO-CV per setting
 ada_tune <- tune_logo_cv(
   ada_fit,
-  ada_hgrid,
+  ada_grd,
   data = df_noholz,
   group = "pid",
   verbose = FALSE
@@ -815,17 +818,17 @@ ada_space <- expand.grid(
 # Draw four settings at random
 set.seed(112)
 smpl_rnd <- sample(nrow(ada_space), 4)
-ada_hgrid_rnd <- ada_space[smpl_rnd, ]
+ada_grd_rnd <- ada_space[smpl_rnd, ]
 
 # Score the drawn settings, as for the grid
-logo_rnd <- tune_logo_cv(
+ada_tune_rnd <- tune_logo_cv(
   ada_fit,
-  ada_hgrid_rnd,
+  ada_grd_rnd,
   data = df_noholz,
   group = "pid",
   verbose = FALSE
 )
-summary(logo_rnd, sort_by = "lower") |> round(3)
+summary(ada_tune_rnd, sort_by = "lower") |> round(3)
 ```
 
 ### More Cores
@@ -842,7 +845,7 @@ runs on one core, the default, so the call below is shown but not run:
 # The same grid search on two cores
 ada_tune <- tune_logo_cv(
   ada_fit,
-  ada_hgrid,
+  ada_grd,
   data = df_noholz,
   group = "pid",
   cores = 2
@@ -875,11 +878,11 @@ random-number stream, so a seed makes the result repeatable:
 #| label: tune-forest
 #| eval: !expr rf_installed
 # Predictors tried per split, and the smallest leaf size
-rf_hgrid <- expand.grid(mtry = 1:2, nodesize = c(1, 10))
+rf_grd <- expand.grid(mtry = 1:2, nodesize = c(1, 10))
 set.seed(112)
 rf_tune <- tune_logo_cv(
   rf_fit,
-  rf_hgrid,
+  rf_grd,
   data = df_noholz,
   group = "pid",
   verbose = FALSE
@@ -900,7 +903,7 @@ xgb_tune <- tune_logo_cv(
   expand.grid(depth = 1:2, n_iter = c(20, 50)),
   data = df_noholz,
   group = "pid",
-  outcome = out_nme,
+  outcome = y_nm,
   verbose = FALSE
 )
 summary(xgb_tune, sort_by = "lower") |> round(3)
@@ -1019,12 +1022,12 @@ tiny grid on the six tuning projects:
 ```{r}
 #| label: nested-live
 # Four settings: two depths, two numbers of rounds; eta stays the fit's
-ada_hgrid_nst <- expand.grid(depth = 1:2, n_iter = c(10, 25))
+ada_grd_nst <- expand.grid(depth = 1:2, n_iter = c(10, 25))
 
 # Nested LOGO-CV: each project held out once, the search run on the others
-ada_nested <- tune_logo_cv(
+ada_nst <- tune_logo_cv(
   ada_fit,
-  ada_hgrid_nst,
+  ada_grd_nst,
   data = df_noholz,
   group = "pid",
   nested = TRUE,
@@ -1032,7 +1035,7 @@ ada_nested <- tune_logo_cv(
   sort_by = "lower",
   verbose = FALSE
 )
-ada_nested
+ada_nst
 ```
 
 Each row of the printout is one outer fold: the setting that fold selected,
@@ -1045,10 +1048,10 @@ line counts the distinct settings they selected; the folds need not agree.
 ```{r}
 #| label: nested-live-summary
 # The estimates in one row
-summary(ada_nested) |> round(3)
+summary(ada_nst) |> round(3)
 
 # The setting each inner search picked
-ada_nested$selected
+ada_nst$selected
 ```
 
 ### The Shipped Nested Search
@@ -1090,25 +1093,25 @@ their lowest project score and break ties by `lower`. The chunk reuses
 #| label: nested-xgboost
 #| eval: !expr xgb_installed
 # Eight settings: two depths, two learning rates, two numbers of rounds
-xgb_hgrid <- expand.grid(
+xgb_grd <- expand.grid(
   depth = c(1, 2),
   eta = c(0.1, 0.05),
   n_iter = c(20, 50)
 )
 
 # Nested LOGO-CV, inner searches ranked by min, then by lower
-xgb_nested <- tune_logo_cv(
+xgb_nst <- tune_logo_cv(
   xgb_fit,
-  xgb_hgrid,
+  xgb_grd,
   data = df_noholz,
   group = "pid",
-  outcome = out_nme,
+  outcome = y_nm,
   nested = TRUE,
   sort_by = c("min", "lower"),
   verbose = FALSE
 )
-xgb_nested
-summary(xgb_nested) |> round(3)
+xgb_nst
+summary(xgb_nst) |> round(3)
 ```
 
 ## Where to Read More
