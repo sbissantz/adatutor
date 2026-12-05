@@ -50,12 +50,12 @@ ada_fnl <- h_fnl |>
 # The tree's depth by the rule of Module 7: LOGO-CV on the six tuning
 # projects, the highest `lower`
 tree_grd <- data.frame(depth = 1:4)
-tree_tune <- rpart::rpart(
+tree_base <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
   method = "class"
-) |>
-  tune_logo_cv(tree_grd, data = df_noholz, group = "pid")
+)
+tree_tune <- tune_logo_cv(tree_base, tree_grd, data = df_noholz, group = "pid")
 # summary() keeps tied rows in grid order, so a tie goes to the smallest depth
 tree_bst <- summary(tree_tune, metric = "auroc", sort_by = "lower")[1, ]
 
