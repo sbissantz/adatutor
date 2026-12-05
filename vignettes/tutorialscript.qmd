@@ -1673,7 +1673,7 @@ ada_grd$sd <- apply(auroc_prj, 1, sd)
 ada_grd$lower <- ada_grd$mean - ada_grd$sd
 
 # The grid, ranked by lower, highest first
-ada_grd[order(-ada_grd$lower), ] |> round(2)
+round(ada_grd[order(-ada_grd$lower), ], 2)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1760,7 +1760,7 @@ rntm_rnd <- system.time({
 rntm_rnd[["elapsed"]]
 
 # Summarize the results
-summary(ada_tune_rnd)
+summary(ada_tune_rnd, metric = "auroc")
 ```
 
 ::: {.callout-important title="Changed since submission"}
@@ -1786,8 +1786,8 @@ data(hypergrid)
 attr(hypergrid, "projects")
 
 # The best setting of each depth
-ada_top <- summary(hypergrid, by = "depth")
-ada_top |> round(3)
+ada_top <- summary(hypergrid, metric = "auroc", sort_by = "lower", by = "depth")
+round(ada_top, 3)
 
 # The choice: the first of them
 ada_bst <- ada_top[1, ]
@@ -1953,12 +1953,9 @@ tree_tune <- rpart::rpart(
     data = df_noholz,
     group = "pid"
   )
-tree_bst <- summary(
-  tree_tune,
-  "auroc",
-  sort_by = "lower"
-)[1, ]
-tree_bst |> round(2)
+tree_bst <- summary(tree_tune, metric = "auroc", sort_by = "lower")[1, ]
+round(tree_bst, 2)
+
 ```
 :::
 
@@ -2039,10 +2036,11 @@ rntm_nst <- system.time({
       group = "pid"
     )
     # The winner: the highest lower over the inner folds, the rule of Module 7
-    wnrs_diy[[rp]] <- summary(inr, "auroc", sort_by = "lower")[
-      1,
-      c("depth", "n_iter", "eta")
-    ]
+    wnrs_diy[[rp]] <- summary(
+      inr,
+      metric = "auroc",
+      sort_by = "lower"
+    )[1, c("depth", "n_iter", "eta")]
     # The pipeline of Listing 34 at the winning setting: trained on the
     # six projects, scored once on the held-out one
     logo_rp <- rpart::rpart(
@@ -2067,7 +2065,7 @@ rntm_nst <- system.time({
 rntm_nst[["elapsed"]] / 60
 
 # The nested estimates, one per project
-auroc_nst_diy |> round(2)
+round(auroc_nst_diy, 2)
 
 # The setting each search chose
 do.call(rbind, wnrs_diy)
@@ -2102,7 +2100,7 @@ ada_nst <- tune_logo_cv(
 ada_nst
 
 # The seven estimates in one row
-summary(ada_nst)
+summary(ada_nst, metric = "auroc")
 
 # Verification: the seven estimates of Listing 36, matched by project
 all.equal(
@@ -2129,7 +2127,7 @@ Load the shipped nested search of the full grid.
 # The nested search of the full grid, as shipped
 data(nested)
 nested
-summary(nested)
+summary(nested, metric = "auroc")
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -2179,7 +2177,7 @@ xgb_nst <- tune_logo_cv(
   cores = 4
 )
 xgb_nst
-summary(xgb_nst)
+summary(xgb_nst, metric = "auroc")
 ```
 :::
 

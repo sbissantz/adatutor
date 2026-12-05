@@ -565,7 +565,7 @@ estimate in one long table, one row per setting, project and metric:
 ```{r}
 #| label: logo-cv-summary
 # One row per setting
-summary(ada_logo) |> round(3)
+summary(ada_logo, metric = "auroc") |> round(3)
 
 # All estimates in one long table; here the AUROC rows
 ada_long <- as.data.frame(ada_logo)
@@ -788,7 +788,7 @@ worst project, `min`, with ties broken by `lower`:
 ```{r}
 #| label: tune-summary
 # AUROC, ranked by the mean minus the SD
-summary(ada_tune, sort_by = "lower") |> round(3)
+summary(ada_tune, metric = "auroc", sort_by = "lower") |> round(3)
 
 # AUPRC, ranked by the worst project, then by the mean minus the SD
 summary(ada_tune, metric = "auprc", sort_by = c("min", "lower")) |> round(3)
@@ -828,7 +828,7 @@ ada_tune_rnd <- tune_logo_cv(
   group = "pid",
   verbose = FALSE
 )
-summary(ada_tune_rnd, sort_by = "lower") |> round(3)
+summary(ada_tune_rnd, metric = "auroc", sort_by = "lower") |> round(3)
 ```
 
 ### More Cores
@@ -867,7 +867,7 @@ tree_tune <- tune_logo_cv(
   group = "pid",
   verbose = FALSE
 )
-summary(tree_tune, sort_by = "lower") |> round(3)
+summary(tree_tune, metric = "auroc", sort_by = "lower") |> round(3)
 ```
 
 For a forest, the columns `mtry`, `nodesize`, `ntree` and `maxnodes` set those
@@ -887,7 +887,7 @@ rf_tune <- tune_logo_cv(
   group = "pid",
   verbose = FALSE
 )
-summary(rf_tune, sort_by = "lower") |> round(3)
+summary(rf_tune, metric = "auroc", sort_by = "lower") |> round(3)
 ```
 
 For an XGBoost fit, the grid takes the columns `depth`, `eta` and `n_iter`, as
@@ -906,7 +906,7 @@ xgb_tune <- tune_logo_cv(
   outcome = y_nm,
   verbose = FALSE
 )
-summary(xgb_tune, sort_by = "lower") |> round(3)
+summary(xgb_tune, metric = "auroc", sort_by = "lower") |> round(3)
 ```
 
 A logistic regression has no settings to tune. Like any object without a
@@ -951,7 +951,7 @@ settings. Its first row is the tutorial's choice:
 ```{r}
 #| label: hypergrid-summary
 # The five settings with the highest mean AUROC minus its SD
-summary(hypergrid) |> round(3)
+summary(hypergrid, metric = "auroc", sort_by = "lower") |> round(3)
 ```
 
 Further arguments narrow or change the ranking. `depth` keeps the settings of
@@ -962,10 +962,12 @@ pick the table and the columns to rank by:
 ```{r}
 #| label: hypergrid-narrow
 # The three best stumps
-summary(hypergrid, depth = 1, n = 3) |> round(3)
+summary(hypergrid, metric = "auroc", sort_by = "lower", depth = 1, n = 3) |>
+  round(3)
 
 # One row per depth, its top setting
-summary(hypergrid, by = "depth") |> round(3)
+summary(hypergrid, metric = "auroc", sort_by = "lower", by = "depth") |>
+  round(3)
 
 # The AUPRC table, ranked by the mean
 summary(hypergrid, metric = "auprc", sort_by = "mean", n = 3) |> round(3)
@@ -997,7 +999,11 @@ with the highest `lower`:
 ```{r}
 #| label: benchmark-adaboost
 # The tutorial's choice from the shipped grid
-summary(hypergrid, n = 1)[, c("depth", "n_iter", "eta")]
+summary(hypergrid, metric = "auroc", sort_by = "lower", n = 1)[, c(
+  "depth",
+  "n_iter",
+  "eta"
+)]
 ```
 
 Compare the models project by project: no model leads on every project.
@@ -1048,7 +1054,7 @@ line counts the distinct settings they selected; the folds need not agree.
 ```{r}
 #| label: nested-live-summary
 # The estimates in one row
-summary(ada_nst) |> round(3)
+summary(ada_nst, metric = "auroc") |> round(3)
 
 # The setting each inner search picked
 ada_nst$selected
@@ -1070,7 +1076,7 @@ test, and its HOLZ fold repeats that test. Like any result of
 #| label: nested-shipped
 data(nested)
 nested
-summary(nested) |> round(3)
+summary(nested, metric = "auroc") |> round(3)
 ```
 
 ```{r}
@@ -1111,7 +1117,7 @@ xgb_nst <- tune_logo_cv(
   verbose = FALSE
 )
 xgb_nst
-summary(xgb_nst) |> round(3)
+summary(xgb_nst, metric = "auroc") |> round(3)
 ```
 
 ## Where to Read More

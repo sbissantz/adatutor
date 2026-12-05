@@ -57,7 +57,7 @@ tree_tune <- rpart::rpart(
 ) |>
   tune_logo_cv(tree_grd, data = df_noholz, group = "pid")
 # summary() keeps tied rows in grid order, so a tie goes to the smallest depth
-tree_bst <- summary(tree_tune, "auroc", sort_by = "lower")[1, ]
+tree_bst <- summary(tree_tune, metric = "auroc", sort_by = "lower")[1, ]
 
 # The three baselines, fitted on the six tuning projects
 logit_fit <- glm(
@@ -129,7 +129,7 @@ message(sprintf(
 # XGBoost has its own rule, which differs from the highest `lower` used for
 # AdaBoost and the tree: the best worst project, ties broken by `lower`. Rows
 # 105 and 180 tie on both; summary() keeps grid order, so 105 comes first.
-xgb_bst <- summary(xgb_tune, "auroc", sort_by = c("min", "lower"))[1, ]
+xgb_bst <- summary(xgb_tune, metric = "auroc", sort_by = c("min", "lower"))[1, ]
 stopifnot(
   xgb_bst$depth == 4,
   xgb_bst$n_iter == 200,
