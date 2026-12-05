@@ -208,10 +208,11 @@ test_that("summary() over every setting gives the five highest lower", {
   expect_true(all(diff(top$lower) <= 0))
 })
 
-test_that("summary() over every setting equals order() on -lower", {
+test_that("summary() over every setting equals order() on rounded -lower", {
   data(hypergrid)
   ranked <- add_lower_by_hand(hypergrid$auroc)
-  ranked <- ranked[order(-ranked$lower), ]
+  # values that agree to 12 decimal places tie, so grid order decides them
+  ranked <- ranked[order(-round(ranked$lower, 12)), ]
 
   expect_identical(summary(hypergrid), ranked[1:5, ])
   expect_identical(summary(hypergrid, n = 1), ranked[1, ])
@@ -424,10 +425,14 @@ make_depth_grid <- function(depth, mean, sd, min) {
 
 # The best row of each value of `by` in base R alone: split the rows by value,
 # take the first of each in the order of `sort_by`, and sort those, kept in
-# grid order, the same way
+# grid order, the same way. Values are rounded to 12 decimal places, as in
+# summary().
 pick_best <- function(table, by, sort_by) {
   rank_rows <- function(rows) {
-    keys <- unname(lapply(table[rows, sort_by, drop = FALSE], \(x) -x))
+    keys <- unname(lapply(
+      table[rows, sort_by, drop = FALSE],
+      \(x) -round(x, 12)
+    ))
     rows[do.call(order, keys)]
   }
   groups <- split(seq_len(nrow(table)), table[[by]])
@@ -438,7 +443,7 @@ pick_best <- function(table, by, sort_by) {
 test_that("summary() with depth ranks the settings of those depths", {
   data(hypergrid)
   auc <- add_lower_by_hand(hypergrid$auroc)
-  ranked <- auc[order(-auc$lower), ]
+  ranked <- auc[order(-round(auc$lower, 12)), ]
 
   stumps <- summary(hypergrid, depth = 1)
   expect_identical(rownames(stumps), c("275", "153", "174", "194", "214"))
@@ -468,7 +473,7 @@ test_that("summary() with depth ranks the settings of those depths", {
   kept <- bacc[bacc$depth %in% c(2, 4), ]
   expect_identical(
     summary(hypergrid, "bacc", sort_by = "mean", depth = c(2, 4), n = Inf),
-    kept[order(-kept$mean), ]
+    kept[order(-round(kept$mean, 12)), ]
   )
 })
 
@@ -672,5 +677,85 @@ test_that("summary() needs by to be one hyperparameter and a sort_by", {
     summary(grid, by = "n_iter"),
     "`by` must be `NULL` or one hyperparameter of the grid: depth.",
     fixed = TRUE
+  )
+})
+
+# ---- summary(): values that agree to 12 decimal places ---------------------
+
+test_that("summary() lets the next column decide values one bit apart", {
+  # one fraction reached two ways: the second is one bit above the first
+  low <- 2 / 3
+  high <- 1 - 1 / 3
+  expect_true(high > low && high - low < 1e-15)
+
+  # row 1 is one bit above row 2 on min, but row 2 has the higher lower
+  grid <- make_grid(mean = c(0.75, 0.875), sd = 0.125, min = c(high, low))
+  top <- summary(grid, sort_by = c("min", "lower"), n = Inf)
+  expect_identical(rownames(top), c("2", "1"))
+  # only the comparison rounds: the table keeps the values as given
+  expect_identical(top$min, c(low, high))
+
+  # one bit apart on min and equal on lower: grid order decides
+  grid <- make_grid(mean = c(0.75, 0.75), sd = 0.125, min = c(low, high))
+  expect_identical(
+    rownames(summary(grid, sort_by = c("min", "lower"), n = Inf)),
+    c("1", "2")
+  )
+})
+
+test_that("summary() of hypergrid by min and lower follows the rounded keys", {
+  data(hypergrid)
+  auc <- add_lower_by_hand(hypergrid$auroc)
+  exact <- auc[order(-auc$min, -auc$lower), ]
+  rounded <- auc[order(-round(auc$min, 12), -round(auc$lower, 12)), ]
+  # some settings tie on min up to the last bit, so the two orders differ
+  expect_false(identical(rownames(exact), rownames(rounded)))
+
+  top <- summary(hypergrid, sort_by = c("min", "lower"), n = Inf)
+  expect_identical(top, rounded)
+  # the first row is the same either way
+  expect_identical(rownames(top)[1], "438")
+  expect_identical(top[1, ], exact[1, ])
+  expect_identical(
+    summary(hypergrid, sort_by = c("min", "lower"), by = "depth"),
+    pick_best(auc, "depth", c("min", "lower"))
+  )
+})
+
+test_that("summary() still ranks values that differ beyond 12 decimals", {
+  # row 2 is 1e-9 above row 1 on min, and row 4 is 1e-11 above row 3; each
+  # comes first despite its lower `lower`
+  grid <- make_grid(
+    mean = c(0.875, 0.75, 0.875, 0.75),
+    sd = 0.125,
+    min = c(0.5, 0.5 + 1e-9, 0.25, 0.25 + 1e-11)
+  )
+  expect_identical(
+    rownames(summary(grid, sort_by = c("min", "lower"), n = Inf)),
+    c("2", "1", "4", "3")
+  )
+})
+
+test_that("summary() keeps NA last, ties in grid order, and sorts text", {
+  # rows 1 and 3 tie on every column, and row 2 lacks min
+  grid <- make_grid(
+    mean = c(0.75, 0.875, 0.75, 0.625),
+    sd = 0.125,
+    min = c(0.5, NA, 0.5, 0.375)
+  )
+  expect_identical(
+    rownames(summary(grid, sort_by = c("min", "lower"), n = Inf)),
+    c("1", "3", "4", "2")
+  )
+  # a column of text or a factor sorts as it is, unrounded
+  grid$auroc$tag <- c("b", "d", "a", "c")
+  grid$auroc$level <- factor(c("y", "x", "z", "w"))
+  expect_identical(
+    rownames(summary(grid, sort_by = "tag", n = Inf)),
+    c("2", "4", "1", "3")
+  )
+  expect_identical(
+    rownames(summary(grid, sort_by = "level", n = Inf)),
+    c("3", "1", "2", "4")
   )
 })
