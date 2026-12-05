@@ -125,7 +125,7 @@ level once.}
 \code{"max"}, each once, where \code{lower} is
 \eqn{\mathrm{mean} - \mathrm{sd}}{mean - sd}. Settings go highest first,
 later statistics break ties, and settings that tie on all of them go in
-grid order.}
+grid order. Values that agree to 12 decimal places tie.}
 
 \item{cores}{The number of cores to use. A number above what the computer
 has is lowered to that, with a message. The work runs through

@@ -41,9 +41,9 @@ maximum of the six project columns. They are \code{NA} if a project is \code{NA}
 
 \item{sort_by}{The columns of the summary to sort by, or \code{NULL} to keep the
 grid order. Rows go highest first on every column, and later columns
-break ties in earlier ones. Rows that tie on all of them keep their grid
-order. A row with \code{NA} in a column goes last among the rows that tie on
-the earlier columns.}
+break ties in earlier ones. Values that agree to 12 decimal places tie.
+Rows that tie on all of them keep their grid order. A row with \code{NA} in a
+column goes last among the rows that tie on the earlier columns.}
 
 \item{n}{The most settings to return, one whole number of 1 or more, or
 \code{Inf} for all. Defaults to 5, or to \code{Inf} with \code{by}.}
