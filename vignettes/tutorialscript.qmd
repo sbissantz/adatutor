@@ -836,7 +836,7 @@ Numbers to regenerate in Module 3's prose: 107 → 141 (three times in the Initi
 
 ::: {.callout-important title="Changed since submission"}
 - `n_tree` instead of `T`, which is R's alias of `TRUE`; `ada_diy` instead of `fit`.
-- `eps` and `alp` instead of `e` and `a`: the names of Listings 20 to 23 and the symbols of the equations; `list(h = h, alpha = alp)`.
+- `eps` and `alp` instead of `e` and `a`: the names of Listings 20 to 23, short for the symbols $\epsilon$ and $\alpha$ of the equations; `list(h = h, alpha = alp)`.
 - `maxdepth = 1` passed directly (no `treehypar`); `rpart::rpart()`; `predict(h, ...)` without `object =`; parentheses around `D * exp(-alp * chi)` dropped.
 - Runtime: about 3 seconds, not "about a minute" (caption).
 :::
@@ -1961,7 +1961,6 @@ tree_tune <- tune_logo_cv(
 )
 tree_bst <- summary(tree_tune, metric = "auroc", sort_by = "lower")[1, ]
 round(tree_bst, 2)
-
 ```
 :::
 
