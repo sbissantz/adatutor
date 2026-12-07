@@ -273,4 +273,3 @@ Other tutorial plots:
 \code{\link[=viridis_tree]{viridis_tree()}}
 }
 \concept{tutorial plots}
-\keyword{internal}

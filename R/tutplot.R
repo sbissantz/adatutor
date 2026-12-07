@@ -125,7 +125,6 @@
 #' folds$n
 #'
 #' @name tutplot
-#' @keywords internal
 NULL
 
 #' @rdname tutplot

@@ -70,7 +70,6 @@
 #' # flat tints instead of the margin scale
 #' tutplot_boundary(h, train, resolution = 60, shade = "class")
 #'
-#' @keywords internal
 #' @export
 tutplot_boundary <- function(
   fit,
