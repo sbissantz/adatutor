@@ -40,7 +40,7 @@ library(adatutor)
 
 #### Listing 2
 
-Load the dataset from the package.
+Load the dataset from the adatutor package.
 
 ```{r listing-2}
 # Load data
@@ -64,7 +64,7 @@ Use "study effects" for the rows throughout. Two places to align in `adatutorial
 
 #### Listing 3
 
-Name the predictors and the outcome, and keep only these columns.
+Name the predictors and the outcome, and store the data under a shorter name.
 
 ```{r listing-3}
 # Reviewer metrics (names)
@@ -167,7 +167,7 @@ All three proportions refer to the whole dataset, so `0.15` means 15% of all 202
 
 #### Listing 6
 
-Compare the outcome's balance in the full data and in the held-out set.
+Compare the outcome's balance in the full data and in the validation and test sets combined.
 
 ```{r listing-6}
 # Frequency tables
@@ -251,15 +251,14 @@ n_vld <- lapply(set_splt, \(set) round(nrow(set) * prp[["valid"]]))
 
 # Training sample per stratum
 trn_smpl <- mapply(\(set, n) sample(set$eid, n), set_splt, n_trn)
-trn_eid <- unlist(trn_smpl)
-trn_ind <- df$eid %in% trn_eid
+trn_ind <- df$eid %in% unlist(trn_smpl)
 
-# Validation sample per stratum (from rest)
-vld_smpl <- mapply(
-  \(set, n) sample(setdiff(set$eid, trn_eid), n),
-  set_splt,
-  n_vld
-)
+# Rest per stratum
+rst <- df[!trn_ind, ]
+rst_splt <- split(rst, rst$replicate)
+
+# Validation sample per stratum
+vld_smpl <- mapply(\(set, n) sample(set$eid, n), rst_splt, n_vld)
 vld_ind <- df$eid %in% unlist(vld_smpl)
 
 # Combined sets
@@ -278,7 +277,7 @@ splt_strt_diy <- list(
 
 #### Listing 9
 
-Do both splits with adatutor.
+Draw a random 70/30 split and a stratified 70/15/15 split with the adatutor package.
 
 ```{r listing-9}
 # Simple random split (two way)
@@ -326,7 +325,7 @@ tutplot_logoscheme(
 
 #### Listing [NEW]
 
-Restore the stratified split from the package.
+Restore the stratified split from the adatutor package.
 
 ```{r restore-split}
 # Load split
@@ -351,7 +350,7 @@ Module 1 showed several ways to split the data. Modules 2 to 5 and the first lis
 
 #### Listing 11
 
-Tabulate the outcome on both sides of the power cut.
+Tabulate the outcome below and above a power of 0.927.
 
 ```{r listing-11}
 # Split condition
@@ -370,7 +369,7 @@ table(trn$replicate[!splt_cnd])
 
 #### Listing 12
 
-Set the tree's hyperparameters and fit it to the training data.
+Set the hyperparameters of a classification stump and fit it to the training data.
 
 ```{r listing-12}
 # Fit classification stump
@@ -441,7 +440,7 @@ The caption of `lst:vistree` says the plotted tree is "slightly different from F
 
 #### Figure 3
 
-The decision boundary of a classification stump. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. Because a classification stump is a tree of depth one, only one characteristic, power, separates successfully replicated study effects from failed ones. The decision boundary is the vertical line at a power of 0.927. The stump predicts success for every point in the green region and failure for every point in the blue region. The color bar above the panel gives the scale: the color of a region shows the share of successes in its leaf, from purple (none) through teal to yellow (all), so the left leaf, with 30% successes, is blue, and the right leaf, with 77%, is green. The mark labeled "Boundary" sits at the middle of the bar, a share of 0.5, where the prediction tips from failure to success. The dots are the 141 study effects of the training set. Yellow dots are study effects that replicated, according to the replication metric; purple dots are those that failed. The paler, smaller dots are misclassifications: study effects that replicated but lie in the blue region, and study effects that failed but lie in the green region. The stump misclassifies 39 of the 141 study effects: 27 that replicated, in the blue region, and 12 that failed, in the green region.
+The decision boundary of a classification stump. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. Because a classification stump is a tree of depth one, only one characteristic, power, separates successfully replicated study effects from failed ones. The decision boundary is the vertical line at a power of 0.927. The stump predicts success for every point in the green region and failure for every point in the blue region. The color bar above the panel gives the scale: the color of a region shows the share of successes in its leaf, from purple (none) through teal to yellow (all), so the left leaf, with 30% successes, is blue, and the right leaf, with 77%, is green. The mark labeled "Boundary" sits at the middle of the bar, a share of 0.5, where the prediction tips from failure to success. The dots are the 141 study effects of the training set. Yellow dots are study effects that replicated; purple dots are those that failed. The paler, smaller dots are misclassifications: study effects that replicated but lie in the blue region, and study effects that failed but lie in the green region. The stump misclassifies 39 of the 141 study effects: 27 that replicated, in the blue region, and 12 that failed, in the green region.
 
 ```{r figure-3}
 # Stump of Listing 12, as a boundary
@@ -484,9 +483,8 @@ Calculate the midpoints between adjacent power values and locate the split value
 pwr_srt <- sort(trn$power.o)
 
 # Adjacent means
-cuts <- (pwr_srt[-1] +
-  pwr_srt[-length(pwr_srt)]) /
-  2
+n_pwr <- length(pwr_srt)
+cuts <- (pwr_srt[-1] + pwr_srt[-n_pwr]) / 2
 
 # Find position of value '0.927'
 which(round(cuts, 4) == 0.927)
@@ -497,6 +495,10 @@ which(round(cuts, 4) == 0.927)
 - `cuts` instead of `adjmeans`; the comment "Adjacent means" stays.
 - `pwr_srt` instead of `power_srt`.
 :::
+
+#### Listing [NEW]
+
+Calculate the Gini impurity of the two leaves and of the split.
 
 ```{r gini-byhand}
 # Gini impurity of leaves and split
@@ -632,7 +634,7 @@ Note what happens: the variables (power.o) and (n.o) start to interact. So you m
 
 #### Listing 17
 
-Set up the algorithm's inputs: predictors, outcome, and hyperparameters.
+Set up the algorithm's inputs: predictors, outcome, and row indices.
 
 ```{r listing-17}
 # Predictors and outcome (names)
@@ -667,7 +669,7 @@ The prose cites line numbers for Listings 17 (Line 2; Lines 4 and 6), 20 (Lines 
 
 #### Listing 18
 
-Initialize the weights.
+Initialize the observation weights.
 
 ```{r listing-18}
 # Initialization weights
@@ -698,7 +700,7 @@ h1 <- rpart::rpart(
 
 #### Listing 20
 
-Calculate the stump's error.
+Generate the stump's retrodictions and calculate its weighted error.
 
 ```{r listing-20}
 # Retrodictions (training data)
@@ -748,8 +750,6 @@ alp1 <- 0.5 * log(perf / eps) * eta
 
 The model weight of a classification stump ($\alpha_t$) as a function of its performance ($1-\epsilon_t$), for three learning rates ($\eta$). The better a stump performs, the larger its weight; equivalently, the lower its error ($\epsilon_t$), the larger its weight. The learning rate scales the weight: $\eta = 1$ leaves it as it is, smaller values shrink it. The three curves differ in color only; the legend above the panel names their learning rates. The dot marks the first stump of Listing 22, with a performance of 0.730 and a model weight of 0.499. Module 7 shows how to choose the learning rate.
 
-<!-- check the module numbers after the module split -->
-
 ```{r figure-6}
 # Model weight by performance
 tutplot_modelweight(
@@ -757,6 +757,8 @@ tutplot_modelweight(
   marked_perf = perf
 )
 ```
+
+<!-- check the module numbers after the module split -->
 
 ::: {.callout-important title="Changed since submission"}
 - Drawn by `tutplot_modelweight()`; the dot marks the first stump (performance 0.730, model weight 0.499).
@@ -766,7 +768,7 @@ tutplot_modelweight(
 
 #### Listing 23
 
-Calculate the update factor for the weights.
+Apply the update factor to the weights and normalize them.
 
 ```{r listing-23}
 # Indicator trick
@@ -825,7 +827,7 @@ tutplot_weightupdate(d1 = D1, d2 = D2)
 
 #### Listing 24
 
-Loop through the steps of the algorithm.
+Loop through the steps of AdaBoost to fit an ensemble of 1,000 stumps.
 
 ```{r listing-24}
 # Number of trees, T
@@ -880,7 +882,7 @@ Numbers to regenerate in Module 3's prose: 107 → 141 (three times in the Initi
 
 #### The Package Solution [NEW]
 
-Fit the same ensemble with adatutor.
+Fit the same ensemble with the adatutor package.
 
 ```{r listing-24-pkg}
 # Fit classification stump
@@ -934,7 +936,8 @@ Compute each predictor's relative importance from the boosted stumps.
 
 ```{r importance-diy}
 # Importance per predictor
-imp_diy <- setNames(numeric(length(x_nms)), x_nms)
+imp_diy <- numeric(length(x_nms))
+names(imp_diy) <- x_nms
 
 # Loop through stumps
 for (t in seq_along(ada_fit)) {
@@ -972,7 +975,7 @@ Footnote, at `ada_fit[[t]]$alpha`: The listings use `$` because most readers kno
 
 #### The Package Solution [NEW]
 
-Compute the same importance with adatutor.
+Compute the same importance with the adatutor package.
 
 ```{r importance-pkg}
 # Relative importance from the package
@@ -1020,6 +1023,10 @@ tutplot_importance(
 ::: {.callout-note title="Add to tutorial (box)"}
 **Deeper trees: split frequency meets gain.** Deeper trees can split on several predictors. Then each tree's model weight is shared among the predictors it uses, in proportion to how much their splits reduce the Gini impurity of Module 2 (the gain). The measure becomes a mix: the model weight decides how much a tree counts, and the gain decides how its share is divided. This is a weighted version of the mean decrease in impurity. The loop changes in two places: it reads `variable.importance`, rpart's gain per predictor, instead of the root's predictor, and it adds a share per predictor instead of the whole weight.
 
+#### Listing [NEW]
+
+Compute each predictor's relative importance from 10 boosted trees of depth 4.
+
 ```{r importance-deep}
 # Depth-4 tree instead of a stump
 ada_deep <- rpart::rpart(
@@ -1031,7 +1038,8 @@ ada_deep <- rpart::rpart(
 ) |> # Boost for 10 rounds
   adaboost(n_iter = 10, eta = 1)
 
-imp_deep <- setNames(numeric(length(x_nms)), x_nms)
+imp_deep <- numeric(length(x_nms))
+names(imp_deep) <- x_nms
 for (t in seq_along(ada_deep)) {
   h <- ada_deep[[t]][["h"]]
   # rpart's gain per predictor
@@ -1101,7 +1109,7 @@ y_rtr_cls_diy <- sign(y_rtr_mgn_diy)
 
 #### Listing 26
 
-Compute the same vote with a loop in place of matrix multiplication.
+Generate the same retrodictions with a loop in place of matrix multiplication.
 
 ```{r listing-26}
 # Same vote with a loop
@@ -1124,7 +1132,7 @@ Equation `Eq:ensemble` takes the sign of a weighted sum. That sum has a name, th
 
 #### The Package Solution [NEW]
 
-Generate the same retrodictions with adatutor, as class labels and as margins.
+Generate the same retrodictions with the adatutor package, as class labels and as margins.
 
 ```{r listing-25-pkg}
 # Retrodictions as class labels
@@ -1148,7 +1156,7 @@ Both match, the class labels and the margins, so we continue with the package fu
 
 #### Figure 10
 
-The decision boundary of 1,000 boosted classification stumps: the stump of Figure 3, boosted as in Listing 24. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. The shading shows the margin, the weighted vote of Listing 25, on the color scale above the panel: purple where the ensemble votes for failure, yellow where it votes for success, and teal in between, where the vote is close to a tie. The further a color sits from that middle, the larger the vote. The color bar runs from a margin of $-5.4$ to $5.4$, set by the largest margin in the panel, so a color does not mean the same as in Figure 3, where it shows the share of successes in a leaf. The black lines are the boundary, where the margin is zero. The mark labeled "Boundary" at the middle of the bar is this zero. The dots are the 141 study effects of the training set, as in Figure 3. Yellow dots are study effects that replicated, according to the replication metric; purple dots are those that failed. The ensemble classifies all 141 correctly, so no dot is drawn pale. Where the stump of Figure 3 draws one vertical line, the ensemble cuts the plane into many rectangles, because each stump splits on one of the two predictors.
+The decision boundary of 1,000 boosted classification stumps: the stump of Figure 3, boosted as in Listing 24. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. The shading shows the margin, the weighted vote of Listing 25, on the color scale above the panel: purple where the ensemble votes for failure, yellow where it votes for success, and teal in between, where the vote is close to a tie. The further a color sits from that middle, the larger the vote. The color bar runs from a margin of $-5.4$ to $5.4$, set by the largest margin in the panel, so a color does not mean the same as in Figure 3, where it shows the share of successes in a leaf. The black lines are the boundary, where the margin is zero. The mark labeled "Boundary" at the middle of the bar is this zero. The dots are the 141 study effects of the training set, as in Figure 3. Yellow dots are study effects that replicated; purple dots are those that failed. The ensemble classifies all 141 correctly, so no dot is drawn pale. Where the stump of Figure 3 draws one vertical line, the ensemble cuts the plane into many rectangles, because each stump splits on one of the two predictors.
 
 ```{r figure-10}
 # Boost stump of Figure 3
@@ -1206,7 +1214,7 @@ y_prd_cls_diy <- sign(y_prd_mgn_diy)
 
 #### The Package Solution [NEW]
 
-Generate the same predictions with adatutor, as class labels and as margins.
+Generate the same predictions with the adatutor package, as class labels and as margins.
 
 ```{r listing-28-pkg}
 # Predictions as class labels
@@ -1256,7 +1264,7 @@ Module 6 opens with the evaluation part of the submitted Module 3, as the findin
 
 #### Listing 27
 
-Evaluate the ensemble on the training data (retrodictive performance).
+Tabulate the ensemble's retrodictions against the observed outcomes (retrodictive performance).
 
 ```{r listing-27}
 # Confusion matrix: perfect retrodictions
@@ -1269,7 +1277,7 @@ table(y_trn, y_rtr_cls)
 
 #### Listing 29
 
-Evaluate the ensemble on the test data (predictive performance).
+Tabulate the ensemble's predictions against the observed outcomes (predictive performance).
 
 ```{r listing-29}
 # Confusion matrix: imperfect predictions
@@ -1332,7 +1340,7 @@ With 1,000 stumps and a learning rate of 1, the ensemble predicts 19 of the 31 t
 
 #### The Package Solution [NEW]
 
-Compute the same metrics with adatutor.
+Compute more performance metrics with the adatutor package.
 
 ```{r listing-31-pkg}
 # Multiple metrics in one call
@@ -1363,7 +1371,7 @@ Listing 32 runs LOGO-CV by hand. The first lines set HOLZ aside. `split()` then 
 
 #### Listing 32
 
-Run a leave-one-group-out cross-validation (about half a minute).
+Set HOLZ aside and run a leave-one-group-out cross-validation on the other six projects (about half a minute).
 
 ```{r listing-32}
 # Hold out project
@@ -1384,7 +1392,8 @@ rntm <- system.time({
     cat("Held-out project:", rp, "\n")
     # Training and test set
     tst_cv <- df_splt[[rp]]
-    trn_cv <- df_noholz[df_noholz$pid != rp, ]
+    trn_ind <- df_noholz$pid != rp
+    trn_cv <- df_noholz[trn_ind, ]
     # Fit ensemble
     cstp_cv <- rpart::rpart(
       replicate ~ .,
@@ -1430,7 +1439,7 @@ sapply(scrs, \(s) mean(s$actual == "success"))
 
 #### The Package Solution [NEW]
 
-Run the same cross-validation with adatutor (about half a minute).
+Run the same cross-validation with the adatutor package (about half a minute).
 
 ```{r listing-32-pkg}
 # LOGO-CV in one call
@@ -1443,7 +1452,7 @@ ada_logo
 
 # Verification
 all.equal(
-  ada_logo$estimates[1, names(auroc_cv), "auroc"],
+  ada_logo$estimates[1, prj_nms, "auroc"],
   auroc_cv
 )
 ```
@@ -1466,7 +1475,7 @@ The intervals are wide. RPP's 90 study effects give the narrowest, from 0.51 to 
 
 #### Listing [NEW]
 
-Bootstrap the AUROC of one held-out project.
+Bootstrap the area under the receiver operating characteristic curve of one held-out project.
 
 ```{r listing-boot}
 # Resample held-out EERP study effects
@@ -1489,7 +1498,7 @@ quantile(auroc_boot, c(0.025, 0.975), na.rm = TRUE)
 
 #### The Package Solution [NEW]
 
-Bootstrap every held-out project with adatutor.
+Bootstrap every held-out project with the adatutor package.
 
 ```{r listing-boot-pkg}
 # Bootstrap every held-out project
@@ -1514,7 +1523,7 @@ The ensemble here is still untuned: it is the stump ensemble of Module 3. Module
 
 #### Figure [NEW]
 
-The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it. The ensemble is the one of Module 3, 1,000 stumps at a learning rate of 1, refitted once per held-out project. The columns are the six held-out projects, in alphabetical order; each project has the color it has in Figure 1. The dot is the estimate on the held-out project; the bands are its bootstrap intervals at 50, 80 and 95 percent from 1,000 resamples of the project's study effects, with the ensemble held fixed. The thick, dark bar is the 50 percent interval, the medium bar the 80 percent interval, and the thin, pale line the 95 percent interval. The dashed line at 0.5 marks a random ranking. In ML1, 12 percent of the draws held successes only and were dropped, so its interval is optimistic. AUROC = area under the receiver operating characteristic curve; EERP = Experimental Economics Replication Project; ML1, ML2, ML3 = Many Labs 1, 2, 3; RPP = Reproducibility Project: Psychology; SSRP = Social Sciences Replication Project.
+The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it. The ensemble is the one of Module 3, 1,000 stumps at a learning rate of 1, refitted once per held-out project. The columns are the six held-out projects, in alphabetical order; each project has the color it has in Figure 1. The dot is the estimate on the held-out project; the bands are its bootstrap intervals at 50, 80 and 95 percent from 1,000 resamples of the project's study effects, with the ensemble held fixed. The thick, dark bar is the 50 percent interval, the medium bar the 80 percent interval, and the thin, pale line the 95 percent interval. The dashed line at 0.5 marks a random ranking. In ML1, 12 percent of the draws held successes only and were dropped, so its interval is too narrow. AUROC = area under the receiver operating characteristic curve; EERP = Experimental Economics Replication Project; ML1, ML2, ML3 = Many Labs 1, 2, 3; RPP = Reproducibility Project: Psychology; SSRP = Social Sciences Replication Project.
 
 ```{r figure-logocv}
 # Six estimates with their bands
@@ -1544,13 +1553,22 @@ Measured at 10 stumps and a learning rate of 1 on the five submitted projects (f
 ::: {.callout-note title="Add to tutorial (box, decide at port)"}
 **Beyond projects as groups.** Leave-one-group-out does not care how the groups were made, so `logo_cv()` also runs the two designs most readers know. A random five-fold cross-validation is a fold column drawn at random and used as the group. Each fold is held out once, so the result has five estimates, as the project version has six.
 
+#### Listing [NEW]
+
+Draw five folds at random, as a column of the data.
+
 ```{r kfold-random}
 # Random fold numbers 1 to 5
 set.seed(112)
-df_noholz$fold <- sample(rep(1:5, length.out = nrow(df_noholz)))
+fld_num <- rep(1:5, length.out = nrow(df_noholz))
+df_noholz$fold <- sample(fld_num)
 ```
 
 The fold column is the whole design. How to score it is the reader's choice: the loop of Listing 32 with `fold` in place of `pid`, or one call (about half a minute).
+
+#### Listing [NEW]
+
+Score the folds in one call with the adatutor package (about half a minute).
 
 ```{r kfold-random-score}
 # Hold each fold out once
@@ -1559,18 +1577,25 @@ logo_cv(ada_fit, data = df_noholz, group = "fold")
 
 Monte Carlo cross-validation is a random train-test split, repeated. With `logo_cv()` the split is a column with two levels, and the column of the test part is the estimate. Leave-one-group-out would hold each level out once, so the first call also trains on the 30 percent and scores the 70, the column named "train", which is thrown away. The `holdout` argument names the levels to hold out and skips the rest; it also makes the final test of Module 8, one project held out, the same call.
 
+#### Listing [NEW]
+
+Draw one 70/30 split at random, as a column with two levels.
+
 ```{r mc-one}
 # One random draw
 set.seed(112)
 df_noholz$part <- "train"
-df_noholz$part[sample(
-  nrow(df_noholz),
-  # 30% as test part
-  round(0.3 * nrow(df_noholz))
-)] <- "test"
+# 30% as test part
+n_tst <- round(0.3 * nrow(df_noholz))
+tst_idx <- sample(nrow(df_noholz), n_tst)
+df_noholz$part[tst_idx] <- "test"
 ```
 
 Again the column is the design, and the scoring is the reader's choice: Listings 24, 28 and 31 on the two parts, or one call.
+
+#### Listing [NEW]
+
+Score the split in one call with the adatutor package.
 
 ```{r mc-one-score}
 # Train on 70%, score 30%
@@ -1582,16 +1607,19 @@ ada_mc$estimates[1, "test", "auroc"]
 
 Repeating the draw and keeping the test column each time gives the distribution of the Monte Carlo estimate (about a minute). Over twenty draws its median is 0.68, and its 2.5 and 97.5 percent quantiles are 0.55 and 0.75. That spread shows how much one estimate depends on the luck of the split, which the project folds, being fixed, cannot show.
 
+#### Listing [NEW]
+
+Repeat the draw 20 times, score the test part each time, and summarize the 20 estimates (about a minute).
+
 ```{r mc-repeat}
 # 20 draws
 set.seed(112)
 auroc_mc <- numeric(20)
 for (r in seq_len(20)) {
   df_noholz$part <- "train"
-  df_noholz$part[sample(
-    nrow(df_noholz),
-    round(0.3 * nrow(df_noholz))
-  )] <- "test"
+  n_tst <- round(0.3 * nrow(df_noholz))
+  tst_idx <- sample(nrow(df_noholz), n_tst)
+  df_noholz$part[tst_idx] <- "test"
   ada_mc <- logo_cv(
     ada_fit,
     data = df_noholz,
@@ -1673,7 +1701,7 @@ Score every setting of the grid by leave-one-group-out cross-validation (under 5
 n_stg <- nrow(ada_grd)
 for (i in seq_len(n_stg)) {
   # Progress report
-  cat("Setting ", i, "/", n_stg, "\n", sep = "")
+  cat(sprintf("Setting %d/%d\n", i, n_stg))
   rntm <- system.time({
     # One LOGO-CV per setting
     logo_i <- rpart::rpart(
@@ -1725,7 +1753,7 @@ Listing 34 wraps one loop around the cross-validation of Module 6. The loop visi
 
 #### The Package Solution [NEW]
 
-Search the whole grid with adatutor on four cores (about half a minute).
+Score the same grid with the adatutor package on four cores (about half a minute).
 
 ```{r listing-34-pkg}
 # The whole grid in one call
@@ -1739,10 +1767,7 @@ ada_tune <- tune_logo_cv(
 
 # Verification
 auroc_pkg <- ada_tune$estimates[, prj_nms, "auroc"]
-all.equal(
-  unname(auroc_pkg),
-  unname(as.matrix(ada_grd[prj_nms]))
-)
+all.equal(unname(auroc_pkg), unname(auroc_prj))
 ```
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1775,7 +1800,7 @@ ada_grd_rnd <- ada_grd[
 
 #### Listing [NEW]
 
-Score the drawn settings: with the loop of Listing 34, or in one call on four cores (about half a minute).
+Score the drawn settings in one call with the adatutor package on four cores (about half a minute).
 
 ```{r listing-random-score}
 # Faster results on four cores
@@ -1807,7 +1832,7 @@ Listing 34 searched 18 settings in about 3 minutes. The package ships a much lar
 
 #### Listing [NEW]
 
-Load the shipped grid search, rank its settings, and choose one.
+Load the shipped search of the full grid, rank its settings, and choose one (0 minutes).
 
 ```{r hypergrid-load}
 # Shipped grid search
@@ -1849,7 +1874,7 @@ The classic choice for AdaBoost is the stump. Tree depth is a hyperparameter, th
 - The letter's disclosure: HOLZ was scored once before the final setting existed (the old setting, 0.741, and both forests). The final setting was chosen on the six tuning projects only.
 - The letter's "added benefits reported honestly" line (editor) comes from the benchmark table.
 - The nested part is decided: it ships as Module 9, and this module ends with its Benchmarks part. R1.C11.a is answered there.
-- rsample left Module 1: Listing 10 and its boxes now sit under "Where to go next", with tidymodels. The minus signs in this module's intervals are Unicode; the tex writes them as math.
+- The rsample listing (submitted Listing 10) is removed: rsample now appears in the tidymodels listing under "Where to go next". The minus signs in this module's intervals are Unicode; the tex writes them as math.
 - `data-raw/benchmark.R` holds the code behind `benchmark`. The box after the benchmark listing shows the tree's depth search. The XGBoost search sits in the box under "Where to go next", now as one nested call (Module 9) whose HOLZ fold repeats the benchmark's XGBoost score on HOLZ.
 - Bib keys this module cites: `holzmeister2024`, `nosek2022`, `breiman2001`, `liaw2002`, `chen2016`, `wolpert1997`, `speck2026`. `pargent2023` moves to Module 9 with "Selecting versus Evaluating".
 - The randomForest warning "partial argument match of 'along'" appears only under `options(warnPartialMatchArgs = TRUE)`.
@@ -1905,7 +1930,7 @@ auroc_fnl
 
 #### The Package Solution [NEW]
 
-Run the final test with adatutor and bootstrap its interval.
+Run the same final test with the adatutor package.
 
 ```{r listing-35-pkg}
 # The final test as LOGO-CV
@@ -1925,6 +1950,10 @@ You can also do this with the adatutor package whoch provides a quick way to boo
 tutplot with bootstrapped results here? remove code?
 
 **TODO**: Can we show the bootstrap manual code I removed above hereî
+
+#### Listing [NEW]
+
+Bootstrap the final test on HOLZ with the adatutor package.
 
 ```{r listing-35-pkg-boot}
 # Resample HOLZ's study effects
@@ -1955,7 +1984,7 @@ On HOLZ, AdaBoost (0.77) is on par with the forest (0.76) and XGBoost (0.79), an
 
 #### Listing [NEW]
 
-Load the shipped benchmark models.
+Load the shipped benchmark results (0 minutes).
 
 ```{r listing-benchmark}
 # Shipped benchmark
@@ -1972,6 +2001,10 @@ attr(benchmark, "settings")
 
 ::: {.callout-note title="Add to tutorial (box, decide at port)"}
 **The tree's depth by LOGO-CV.** This box chooses the tree's depth by the rule of Module 7: one LOGO-CV per depth from 1 to 4 on the six tuning projects, then the highest `lower`. It picks depth 4, with a `lower` of 0.65. `data-raw/benchmark.R` holds the code for all five rows of `benchmark`.
+
+#### Listing [NEW]
+
+Choose the benchmark tree's depth, from 1 to 4, by leave-one-group-out cross-validation and the rule of Module 7.
 
 ```{r benchmark-tree}
 # Tree depth by LOGO-CV
@@ -2048,10 +2081,8 @@ Run a nested leave-one-group-out cross-validation (about 15 minutes).
 prj_nms_all <- sort(unique(df$pid))
 
 # Containers for results
-auroc_nst_diy <- setNames(
-  rep(NA_real_, length(prj_nms_all)),
-  prj_nms_all
-)
+auroc_nst_diy <- rep(NA_real_, length(prj_nms_all))
+names(auroc_nst_diy) <- prj_nms_all
 wnrs_diy <- list()
 
 rntm_nst <- system.time({
@@ -2062,9 +2093,10 @@ rntm_nst <- system.time({
     # Remove held-out project
     trn_cv <- df[df$pid != rp, ]
     # Inner loop: grid search
+    hp_grd <- ada_grd[, c("depth", "n_iter", "eta")]
     inr <- tune_logo_cv(
       ada_fit,
-      ada_grd[, c("depth", "n_iter", "eta")],
+      hp_grd,
       data = trn_cv,
       group = "pid"
     )
@@ -2113,7 +2145,7 @@ Listing 36 wraps one more loop around the search of Listing 34. The outer loop t
 
 #### The Package Solution [NEW]
 
-Run the same nested cross-validation with adatutor on four cores (about 5 minutes).
+Run the same nested cross-validation with the adatutor package on four cores (about 5 minutes).
 
 ```{r listing-36-pkg}
 # Nested search in one call
@@ -2151,7 +2183,7 @@ all.equal(
 
 #### Listing [NEW]
 
-Load the shipped nested search of the full grid.
+Load the shipped nested search of the full grid (0 minutes).
 
 ```{r nested-load}
 # Shipped nested search
@@ -2177,6 +2209,10 @@ The package ships the nested search of the full grid of `hypergrid`, 1,320 setti
 The cross-validation part goes pretty far, but the finess of the algorithm is limited. But nothing holds more advanced reader to explore the workflow in a diy fashion or use, xgb with our package.
 
 **XGBoost by the same workflow.** XGBoost has `logo_cv()` and `tune_logo_cv()` methods as well, nesting included, so this box runs the nested search of Module 9 on a grid of XGBoost's own. The grid crosses depths 1, 2 and 4, learning rates 0.1, 0.05 and 0.01, `min_child_weight` 1 and 5, `lambda` 1 and 10, and 50, 100, 200, 500 and 1,000 rounds. That makes 180 settings. The fit from `xgboost::xgboost()` is the recipe. It keeps no formula, so `outcome` names the outcome column. As for AdaBoost, the settings that differ only in their rounds share one fit per fold, and the shorter fits are read off it. XGBoost has a rule of its own, not the highest `lower` of Module 7: the best worst project, with ties broken by `lower`. `sort_by = c("min", "lower")` hands this rule to every inner search. The nested call holds out each of the seven projects in turn, searches the grid on the other six, refits the pick on them, and scores the held-out project once. The HOLZ fold searches the six tuning projects, as the benchmark did. It picks depth 4, 200 rounds, a learning rate of 0.05, `min_child_weight` 5 and `lambda` 10, and its AUROC on HOLZ, 0.79, is the benchmark's XGBoost score on HOLZ. The seven searches picked seven different settings. The seven estimates run from 0.70 on RPP to 0.86 on ML1, and `summary()` gives a mean of 0.78, an SD of 0.06 and a `lower` of 0.73. AdaBoost's nested search of the full grid, the dataset `nested` of Module 9, gives a mean of 0.76, an SD of 0.12 and a `lower` of 0.64. So XGBoost's procedure scores a little higher on average and varies less across projects. The two searches differ in grid and rule, and seven projects cannot make these differences firm. The box needs the xgboost package. It runs on four cores (about a minute).
+
+#### Listing [NEW]
+
+Run the nested search of Module 9 on an XGBoost grid with the adatutor package on four cores (about a minute).
 
 ```{r benchmark-xgb}
 # XGBoost grid
@@ -2223,48 +2259,13 @@ Our goal is not to compete with these packages, nor to replace one of them. Our 
 Note: I dont think none of the references uses nested LOGO-CV?
 If so, than we can say "In addition the competences gained be used to gain confidence and implement once own workflow (nested cv) with any framework that fits the users problem at hand" 
 
-#### Listing 10
-
-**TODO** remove
-
-Do both splits with the rsample package.
-
-```{r listing-10}
-# install.packages("rsample")
-
-# Simple random split (two way)
-set.seed(112)
-splt_rnd_pkg <- rsample::initial_split(df, prop = 0.7)
-trn_pkg <- rsample::training(splt_rnd_pkg)
-tst_pkg <- rsample::testing(splt_rnd_pkg)
-
-# Stratified split (three way)
-set.seed(112)
-splt_strt_pkg <- rsample::initial_validation_split(
-  df,
-  prop = c(0.7, 0.15),
-  strata = "replicate"
-)
-
-# Training, validation, and test sets
-trn_pkg <- rsample::training(splt_strt_pkg)
-vld_pkg <- rsample::validation(splt_strt_pkg)
-tst_pkg <- rsample::testing(splt_strt_pkg)
-```
-
 ::: {.callout-note title="Add to tutorial"}
 The adatutor package is a teaching package. It accompanies this tutorial and serves readers who explore AdaBoost, cross-validation, and a little beyond. Its functions are small on purpose: each folds one step that the tutorial first builds by hand, so readers can focus on one piece at a time. The package does not claim to be complete. For applied work, a full machine-learning infrastructure such as tidymodels [@tidymodels] is the better home. It offers cross-validation, bootstraps, and nested folds through `rsample` [@rsample], many more models through `parsnip`, and tuning workflows around them. The move is short, because adatutor follows the same conventions: `initial_split()` takes the same `prop` and `strata` arguments as `partition()`, models are fitted with a formula and a data frame, and predictions come from `predict()` with a `type` argument.
 :::
 
-::: {.callout-important title="Changed since submission"}
-- `rsample::` calls instead of `library(rsample)`, with an install line.
-- The stratified split is now 70/15/15, with `initial_validation_split()`, as in Listing 9; each split re-seeded.
-- Object names `splt_rnd_pkg`, `splt_strt_pkg`, `trn_pkg`, `vld_pkg`, `tst_pkg` instead of `randsplit`, `stratsplit`, `train`, `testvalid`.
-:::
-
 #### Listing [NEW]
 
-Search the XGBoost grid by project with tidymodels (about half a minute).
+Search an XGBoost grid by leave-one-group-out cross-validation with tidymodels (about half a minute).
 
 ```{r listing-tidymodels}
 # Install package (once)
@@ -2362,6 +2363,8 @@ The other two, `grow_tree()` and `predict_tree()`, call themselves, a technique 
 
 The functions copy two defaults of `rpart()`. They skip a split that leaves fewer than 7 study effects on one side (`minbucket`), and they do not split a group of fewer than 20 (`minsplit`). For the comparison, we tell `rpart()` to keep every split (`cp = -1`). By default, it drops a split that lowers the error too little: for a stump, by less than 1 percent of the root's error.
 
+#### Listing [NEW]
+
 Write the tree search as four functions, grow the first stump of Listing 19 and a tree of depth 3 under `D2` with them, and check both against `rpart()`.
 
 ```{r tree-craft}
@@ -2378,7 +2381,8 @@ find_split <- function(x, y, w) {
   cut_bst <- NA
   for (x_nm in names(x)) {
     vals <- sort(unique(x[[x_nm]]))
-    cuts <- (vals[-1] + vals[-length(vals)]) / 2
+    n_vals <- length(vals)
+    cuts <- (vals[-1] + vals[-n_vals]) / 2
     for (cut in cuts) {
       lft <- x[[x_nm]] < cut
       # rpart's minbucket (default: 7)
@@ -2389,7 +2393,9 @@ find_split <- function(x, y, w) {
       w_rgt <- sum(w[!lft])
       gini_lft <- measure_impurity(y[lft], w[lft])
       gini_rgt <- measure_impurity(y[!lft], w[!lft])
-      gini_splt <- (w_lft * gini_lft + w_rgt * gini_rgt) / sum(w)
+      wg_lft <- w_lft * gini_lft
+      wg_rgt <- w_rgt * gini_rgt
+      gini_splt <- (wg_lft + wg_rgt) / sum(w)
       if (gini_splt < gini_bst) {
         gini_bst <- gini_splt
         x_bst <- x_nm
@@ -2405,7 +2411,7 @@ grow_tree <- function(x, y, w, max_depth) {
   # Leaf
   p_scs <- sum(w[y == "success"]) / sum(w)
   leaf <- list(
-    class = if (p_scs > 0.5) "success" else "failure",
+    class = ifelse(p_scs > 0.5, "success", "failure"),
     n_fx = length(y)
   )
   # rpart's minsplit (default: 20)
@@ -2473,8 +2479,8 @@ y_prd_rpart <- as.character(
 )
 
 # Verification: questions and predictions
-sum(grepl("prd_nm", names(unlist(tree_crft)))) ==
-  sum(tree_rpart$frame$var != "<leaf>")
+tree_nms <- names(unlist(tree_crft))
+sum(grepl("prd_nm", tree_nms)) == sum(tree_rpart$frame$var != "<leaf>")
 identical(predict_tree(tree_crft, trn[, x_nms]), y_rtr_rpart)
 identical(predict_tree(tree_crft, tst[, x_nms]), y_prd_rpart)
 ```
@@ -2509,7 +2515,9 @@ No threshold enters, which separates the AUROC from the balanced accuracy. On th
 
 Counting each tie as half turns the share into the balanced accuracy: 0.61 on our test set, where 117 of the 240 pairs are ties. On the margin, no pair is a tie, and the AUROC is 0.70.
 
-Compute the AUROC of Listing 31 by hand, on the margin and on the class labels.
+#### Listing [NEW]
+
+Compute the area under the receiver operating characteristic curve of Listing 31 by hand, on the margin and on the class labels.
 
 ```{r auroc-craft}
 # AUROC by hand, on the margin
@@ -2562,7 +2570,9 @@ The listings of the modules fold earlier steps into function calls. Appendices D
 ::: {.callout-note title="Add to tutorial (appendix)"}
 **The same search, unfolded.** Listing 34 folds the steps of the earlier modules into three calls. Unfolded one layer, the search is the fold loop of Listing 32 inside the loop over the grid. Unfolded all the way, it is that loop around the boosting rounds of Listing 24 and the margin of Listing 28, with the AUROC of Listing 31 at the end. Nothing else changes, and the 18 rows come out the same both times, to the digit.
 
-One layer out: the LOGO-CV of Listing 32 written out in place of `logo_cv()` (under 5 minutes).
+#### Listing [NEW]
+
+One layer out: the leave-one-group-out cross-validation of Listing 32 written out in place of `logo_cv()` (under 5 minutes).
 
 ```{r listing-34-diy}
 # Grid search, one layer out
@@ -2573,7 +2583,8 @@ for (i in seq_len(nrow(ada_grd_diy))) {
   # Module 6: LOGO-CV (Listing 32)
   for (rp in prj_nms) {
     tst_cv <- df_splt[[rp]]
-    trn_cv <- df_noholz[df_noholz$pid != rp, ]
+    trn_ind <- df_noholz$pid != rp
+    trn_cv <- df_noholz[trn_ind, ]
     # Module 2: Tree (Listing 12)
     h_cv <- rpart::rpart(
       replicate ~ .,
@@ -2606,6 +2617,8 @@ for (i in seq_len(nrow(ada_grd_diy))) {
 all.equal(ada_grd_diy[prj_nms], ada_grd[prj_nms])
 ```
 
+#### Listing [NEW]
+
 All layers out: the boosting rounds of Listing 24 and the margin of Listing 28 pasted in as well (under 5 minutes).
 
 ```{r listing-34-craft}
@@ -2617,13 +2630,15 @@ for (i in seq_len(nrow(ada_grd_crft))) {
   # Module 6: LOGO-CV (Listing 32)
   for (rp in prj_nms) {
     tst_cv <- df_splt[[rp]]
-    trn_cv <- df_noholz[df_noholz$pid != rp, ]
+    trn_ind <- df_noholz$pid != rp
+    trn_cv <- df_noholz[trn_ind, ]
     y_trn_cv <- trn_cv[, y_nm]
     m_cv <- nrow(trn_cv)
     # Module 3: Boosting (Listing 24)
-    ada_cv <- vector("list", ada_grd_crft$n_iter[i])
+    n_iter <- ada_grd_crft$n_iter[i]
+    ada_cv <- vector("list", n_iter)
     D <- rep(1, m_cv) / m_cv
-    for (t in seq_len(ada_grd_crft$n_iter[i])) {
+    for (t in seq_len(n_iter)) {
       # Module 2: Tree (Listing 15)
       h <- rpart::rpart(
         replicate ~ .,
@@ -2666,14 +2681,14 @@ all.equal(ada_grd_crft[prj_nms], ada_grd[prj_nms])
 ::: {.callout-note title="Add to tutorial (appendix)"}
 **The nested search, unfolded.** Listing 36 folds the inner search into `tune_logo_cv()`, the pick into `summary()`, and the refit into `logo_cv()`. Unfolded all the way, the search and the refit are the by-hand steps of Appendix D: the boosting rounds of Listing 24 and the margin of Listing 28, with the AUROC of Listing 31 at the end. The pick computes `lower` by hand, as Listing 34 did, and takes the setting with the highest. The listing runs them once for every setting and inner project, and once more for each winner on all six projects. The seven estimates and the seven winners come out the same as in Listing 36.
 
+#### Listing [NEW]
+
 Run the same nested cross-validation with every step by hand (about 25 minutes).
 
 ```{r listing-36-craft}
 # Nested search, all layers out
-auroc_nst_crft <- setNames(
-  rep(NA_real_, length(prj_nms_all)),
-  prj_nms_all
-)
+auroc_nst_crft <- rep(NA_real_, length(prj_nms_all))
+names(auroc_nst_crft) <- prj_nms_all
 wnrs_crft <- list()
 # Module 9: Nested LOGO-CV (Listing 36)
 for (rp in prj_nms_all) {
@@ -2694,9 +2709,10 @@ for (rp in prj_nms_all) {
       y_trn_inr <- trn_inr[, y_nm]
       m_inr <- nrow(trn_inr)
       # Module 3: Boosting (Listing 24)
-      ada_inr <- vector("list", ada_grd_inr$n_iter[i])
+      n_iter <- ada_grd_inr$n_iter[i]
+      ada_inr <- vector("list", n_iter)
       D <- rep(1, m_inr) / m_inr
-      for (t in seq_len(ada_grd_inr$n_iter[i])) {
+      for (t in seq_len(n_iter)) {
         # Module 2: Tree (Listing 15)
         h <- rpart::rpart(
           replicate ~ .,
@@ -2739,9 +2755,10 @@ for (rp in prj_nms_all) {
   y_trn_cv <- trn_cv[, y_nm]
   m_cv <- nrow(trn_cv)
   # Module 3: Boosting (Listing 24)
-  ada_cv <- vector("list", wnrs_crft[[rp]]$n_iter)
+  n_iter <- wnrs_crft[[rp]]$n_iter
+  ada_cv <- vector("list", n_iter)
   D <- rep(1, m_cv) / m_cv
-  for (t in seq_len(wnrs_crft[[rp]]$n_iter)) {
+  for (t in seq_len(n_iter)) {
     # Module 2: Tree (Listing 15)
     h <- rpart::rpart(
       replicate ~ .,
