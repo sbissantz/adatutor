@@ -2267,7 +2267,7 @@ The adatutor package is a teaching package. It accompanies this tutorial and ser
 Search the XGBoost grid by project with tidymodels (about half a minute).
 
 ```{r listing-tidymodels}
-# Install once
+# Install package (once)
 # install.packages("tidymodels")
 
 # Model: XGBoost
