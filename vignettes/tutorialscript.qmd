@@ -162,7 +162,7 @@ All three proportions refer to the whole dataset, so `0.15` means 15% of all 202
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- One pass with `prp <- c(train = 0.7, valid = 0.15, test = 0.15)`, instead of a second step with `prop <- 0.5` on `testvalid` (15 percent of the whole is half of the remaining 30 percent).
+- One pass with `prp <- c(train = 0.7, valid = 0.15, test = 0.15)`, instead of a second step with `prop <- 0.5` on `testvalid` (15% of the whole is half of the remaining 30%).
 :::
 
 #### Listing 6
@@ -395,7 +395,7 @@ cstp <- rpart::rpart(
 
 #### Figure 2
 
-A classification tree of depth one or, equivalently, a classification stump. The stump was fitted to the training data using two reviewer metrics: the power and the sample size of the original study. The upper rectangle is the root node, the two lower rectangles are the leaf nodes. The root node is split at a power of 0.927. Study effects for which the condition "Power < 0.927" holds take the branch marked "Yes" to the left; the others take the branch marked "No" to the right. The left leaf node contains about 63% of the training data and the right leaf node about 37%. The label in each node ("Success", "Failure") is the stump's prediction for each study effect in that node. Below the label, each node shows how many of its study effects belong to the predicted class, out of all study effects in the node, and the node's share of the training data. For example, the left leaf predicts failure for every study effect with a power below 0.927. In the training data, 62 of these 89 study effects did fail. A node's color shows its share of successes, from purple (none) through teal to yellow (all), on the color scale of Figure 3.
+A classification tree of depth 1 or, equivalently, a classification stump. The stump was fitted to the training data using two reviewer metrics: the power and the sample size of the original study. The upper rectangle is the root node, the two lower rectangles are the leaf nodes. The root node is split at a power of 0.927. Study effects for which the condition "Power < 0.927" holds take the branch marked "Yes" to the left; the others take the branch marked "No" to the right. The left leaf node contains about 63% of the training data and the right leaf node about 37%. The label in each node ("Success", "Failure") is the stump's prediction for each study effect in that node. Below the label, each node shows how many of its study effects belong to the predicted class, out of all study effects in the node, and the node's share of the training data. For example, the left leaf predicts failure for every study effect with a power below 0.927. In the training data, 62 of these 89 study effects did fail. A node's color shows its share of successes, from purple (none) through teal to yellow (all), on the color scale of Figure 3.
 
 ```{r figure-2}
 # Stump of Listing 12, as a tree
@@ -440,7 +440,7 @@ The caption of `lst:vistree` says the plotted tree is "slightly different from F
 
 #### Figure 3
 
-The decision boundary of a classification stump. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. Because a classification stump is a tree of depth one, only one characteristic, power, separates successfully replicated study effects from failed ones. The decision boundary is the vertical line at a power of 0.927. The stump predicts success for every point in the green region and failure for every point in the blue region. The color bar above the panel gives the scale: the color of a region shows the share of successes in its leaf, from purple (none) through teal to yellow (all), so the left leaf, with 30% successes, is blue, and the right leaf, with 77%, is green. The mark labeled "Boundary" sits at the middle of the bar, a share of 0.5, where the prediction tips from failure to success. The dots are the 141 study effects of the training set. Yellow dots are study effects that replicated; purple dots are those that failed. The paler, smaller dots are misclassifications: study effects that replicated but lie in the blue region, and study effects that failed but lie in the green region. The stump misclassifies 39 of the 141 study effects: 27 that replicated, in the blue region, and 12 that failed, in the green region.
+The decision boundary of a classification stump. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. Because a classification stump is a tree of depth 1, only one characteristic, power, separates successfully replicated study effects from failed ones. The decision boundary is the vertical line at a power of 0.927. The stump predicts success for every point in the green region and failure for every point in the blue region. The color bar above the panel gives the scale: the color of a region shows the share of successes in its leaf, from purple (none) through teal to yellow (all), so the left leaf, with 30% successes, is blue, and the right leaf, with 77%, is green. The mark labeled "Boundary" sits at the middle of the bar, a share of 0.5, where the prediction tips from failure to success. The dots are the 141 study effects of the training set. Yellow dots are study effects that replicated; purple dots are those that failed. The paler, smaller dots are misclassifications: study effects that replicated but lie in the blue region, and study effects that failed but lie in the green region. The stump misclassifies 39 of the 141 study effects: 27 that replicated, in the blue region, and 12 that failed, in the green region.
 
 ```{r figure-3}
 # Stump of Listing 12, as a boundary
@@ -482,8 +482,10 @@ Calculate the midpoints between adjacent power values and locate the split value
 # Sorted vector
 pwr_srt <- sort(trn$power.o)
 
-# Adjacent means
+# Number of power values
 n_pwr <- length(pwr_srt)
+
+# Adjacent means
 cuts <- (pwr_srt[-1] + pwr_srt[-n_pwr]) / 2
 
 # Find position of value '0.927'
@@ -492,7 +494,7 @@ which(round(cuts, 4) == 0.927)
 
 ::: {.callout-important title="Changed since submission"}
 - Because of the new data, the cut is 0.927, at position 89 (submitted: 0.9305).
-- `cuts` instead of `adjmeans`; the comment "Adjacent means" stays.
+- `cuts` instead of `adjmeans`, with the number of values named first (`n_pwr`); the comment "Adjacent means" stays.
 - `pwr_srt` instead of `power_srt`.
 :::
 
@@ -600,7 +602,7 @@ The paragraph before `lst:sensitive` says that with random weights "a different 
 
 #### Figure 5
 
-A classification stump fitted with normalized random weights. As in Figure 2, the stump splits on power, now at 0.9206 (0.921 when rounded) instead of 0.927, and study effects for which the condition holds take the branch marked "Yes" to the left. The argument `extra = 100` of `rpart.plot()` simplifies the node labels. Each node shows only the predicted class and its share of the total weight, not of the study effects: the left leaf holds 86 of the 141 study effects but 59.85% of the weight, and the right leaf 55 study effects and 40.15% of the weight. A node's color shows its weighted share of successes, on the color scale of Figure 2.
+A classification stump fitted with normalized random weights. As in Figure 2, the stump splits on power, now at 0.9206 (0.921 when rounded) instead of 0.927, and study effects for which the condition holds take the branch marked "Yes" to the left. The argument `extra = 100` of `rpart.plot()` simplifies the node labels. Each node shows only the predicted class and its share of the total weight, not of the study effects: the left leaf holds 86 of the 141 study effects but 59.85% of the weight, and the right leaf 55 study effects and 40.15% of the weight. A node's color shows its weighted share of successes, on the color scale of Figure 3.
 
 ```{r figure-5}
 # Stump of Listing 16
@@ -794,7 +796,7 @@ The algorithm box (Step 4, `adatutorial.tex` l. 2147–2148) defines $Z_t = \sum
 
 #### Figure 7
 
-The update factor ($e^{-\alpha_t\chi_t}$) by classification result, for three model weights. A correctly classified study effect has $\chi_t = 1$, and its weight shrinks for the next round by a factor below 1 (right). A misclassified one has $\chi_t = -1$, and its weight grows by a factor above 1 (left). The heavier the model, the stronger the update in both directions. The middle curve uses the first stump's model weight of 0.499; the other two use 0.7 and 0.3. The legend names the three curves "Larger $\alpha_t$", "$\alpha_1$" and "Smaller $\alpha_t$". The y-axis marks the six factors and 1; at the first stump's model weight, for example, a weight shrinks by a factor of 0.61 or grows by a factor of 1.65. The dashed line marks a factor of 1, at which a weight stays the same. The dotted curves only join the two factors of each model weight; $\chi_t$ takes only the values $-1$ and $1$.
+The update factor ($e^{-\alpha_t\chi_t}$) by classification result, for three model weights. A correctly classified study effect has $\chi_t = 1$, and its weight shrinks for the next round by a factor below 1 (right). A misclassified one has $\chi_t = -1$, and its weight grows by a factor above 1 (left). The heavier the model, the stronger the update in both directions. The middle curve uses the first stump's model weight of 0.499; the other two use 0.7 and 0.3. The legend names the three curves "Larger $\alpha_t$", "$\alpha_1$", and "Smaller $\alpha_t$". The y-axis marks the six factors and 1; at the first stump's model weight, for example, a weight shrinks by a factor of 0.61 or grows by a factor of 1.65. The dashed line marks a factor of 1, at which a weight stays the same. The dotted curves only join the two factors of each model weight; $\chi_t$ takes only the values $-1$ and $1$.
 
 ```{r figure-7}
 # Three model weights
@@ -812,7 +814,7 @@ tutplot_updatefactor(alpha = alp_int)
 
 #### Figure 8
 
-The weights of the first 25 study effects in the training set before ($D_1$) and after ($D_2$) the first round. Each study effect has two dots: one at its initial weight and one at its weight after the first round. As in Figure 3, yellow dots are study effects that replicated and purple dots those that failed. The x-axis numbers the study effects by their row in the training set: a tick marks each one, and every fifth is numbered. Every initial weight is 1/141. The y-axis marks 0 and the three weights the dots take: 0.0049, 0.0071 (that is, 1/141) and 0.0132. A study effect the first stump misclassified gains weight and moves up; the others lose weight and move down. Nine of the 25 were misclassified, eight of them study effects that replicated; a dotted line joins the two weights of each study effect. The dots are sized by weight, so heavier study effects are drawn larger.
+The weights of the first 25 study effects in the training set before ($D_1$) and after ($D_2$) the first round. Each study effect has two dots: one at its initial weight and one at its weight after the first round. As in Figure 3, yellow dots are study effects that replicated and purple dots those that failed. The x-axis numbers the study effects by their row in the training set: a tick marks each one, and every fifth is numbered. Every initial weight is 1/141. The y-axis marks 0 and the three weights the dots take: 0.0049, 0.0071 (that is, 1/141), and 0.0132. A study effect the first stump misclassified gains weight and moves up; the others lose weight and move down. Nine of the 25 were misclassified, eight of them study effects that replicated. A dotted line joins the two weights of each study effect. The dots are sized by weight, so heavier study effects are drawn larger.
 
 ```{r figure-8}
 # Weights before and after round 1
@@ -920,7 +922,7 @@ Repeat the handoff sentence after each later `identical()` check, with its listi
 # Module 4: A Glimpse at Feature Importance
 
 ::: {.callout-note title="Check in tutorial"}
-The whole module is new (R1.C6). The "Add to tutorial" boxes hold the prose, the listing intros and the caption stay plain, and the two boxes marked "(box)" are manuscript boxes. Number the three listings and the figure when porting; the boundary figure of Module 5 becomes Figure 10. Decide then whether the walk-through cites line numbers. Numbers: 33.7, 23.6, 21.6 and 21.1 percent; 97 of 1,000 stumps; in the deep box 32.2, 26.0, 24.2 and 17.6 percent.
+The whole module is new (R1.C6). The "Add to tutorial" boxes hold the prose, the listing intros and the caption stay plain, and the two boxes marked "(box)" are manuscript boxes. Number the three listings and the figure when porting; the boundary figure of Module 5 becomes Figure 10. Decide then whether the walk-through cites line numbers. Numbers: 33.7%, 23.6%, 21.6%, and 21.1%; 97 of 1,000 stumps; in the deep box 32.2%, 26.0%, 24.2%, and 17.6%.
 :::
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1001,7 +1003,7 @@ The numbers are relative: they show how the ensemble divided its weight, not wha
 
 #### Figure [NEW]
 
-The relative importance of the four predictors in the 1,000 boosted stumps of Module 3. All four predictors describe the original study. For each predictor, the line and dot show the summed model weights of the stumps that split on it, as a percentage of the total. The 97 stumps that did not split count for no predictor. The *p* value of the original study carries about a third of the weight. Power, sample size, and effect size share the rest, with between 21 and 24 percent each. The colors only tell the predictors apart.
+The relative importance of the four predictors in the 1,000 boosted stumps of Module 3. All four predictors describe the original study. For each predictor, the line and dot show the summed model weights of the stumps that split on it, as a percentage of the total. The 97 stumps that did not split count for no predictor. The *p* value of the original study carries about a third of the weight. Power, sample size, and effect size share the rest, with between 21% and 24% each. The colors only tell the predictors apart.
 
 ```{r figure-importance}
 # Lollipop chart
@@ -1038,6 +1040,7 @@ ada_deep <- rpart::rpart(
 ) |> # Boost for 10 rounds
   adaboost(n_iter = 10, eta = 1)
 
+# Importance per predictor
 imp_deep <- numeric(length(x_nms))
 names(imp_deep) <- x_nms
 for (t in seq_along(ada_deep)) {
@@ -1291,7 +1294,7 @@ table(y_tst, y_prd_cls)
 ## Performance Metrics
 
 ::: {.callout-note title="Add to tutorial"}
-After predicting the test set, we can evaluate the ensemble by comparing its predictions with the observed outcomes. The confusion matrix of Listing 29 is the starting point. A first metric is *accuracy*, the share of correct predictions: the sum of the main diagonal divided by the sum of all entries. Accuracy needs a baseline, however. The *base rate* of the test set, the share of its study effects that replicated, is 0.48, so a model that always predicts failure is right 52 percent of the time without having learned anything. Remember also that the dataset is imbalanced: more study effects failed than replicated, and accuracy hides which class the errors fall on. *Balanced accuracy* corrects for this. It is the mean of *sensitivity*, the share of successes the ensemble predicts as successes, and *specificity*, the share of failures it predicts as failures [see @pargent2023, who warn that the error rate alone says little under imbalance].
+After predicting the test set, we can evaluate the ensemble by comparing its predictions with the observed outcomes. The confusion matrix of Listing 29 is the starting point. A first metric is *accuracy*, the share of correct predictions: the sum of the main diagonal divided by the sum of all entries. Accuracy needs a baseline, however. The *base rate* of the test set, the share of its study effects that replicated, is 0.48, so a model that always predicts failure is right 52% of the time without having learned anything. Remember also that the dataset is imbalanced: more study effects failed than replicated, and accuracy hides which class the errors fall on. *Balanced accuracy* corrects for this. It is the mean of *sensitivity*, the share of successes the ensemble predicts as successes, and *specificity*, the share of failures it predicts as failures [see @pargent2023, who warn that the error rate alone says little under imbalance].
 
 These metrics read the class labels, so they judge one decision: the sign of the vote. The margin of Module 5 carries more, namely how far each study effect sits from the tie, and with it a ranking of the study effects. Two metrics read that ranking. The *area under the receiver operating characteristic curve* (AUROC, often just AUC) is the chance that a randomly drawn success scores higher than a randomly drawn failure [@bradley1997]. A random ranking scores 0.5, a perfect one 1, and the base rate plays no part. The *area under the precision-recall curve* (AUPRC) asks how pure the top of the ranking is at every cutoff. Here the base rate does play a part: a random ranking scores about the base rate, not 0.5. A third view is a budget. When only a few replications can be run, what matters is the *precision among the top k*, the share of successes among the k study effects with the highest margins. Listing 31 computes the metrics on the class labels and the AUROC, our focus from here on; `assess()` in the package solution reports the AUPRC and the precision among the top k as well. The AUROC needs the margin. Class labels have only two values, so the ROC curve collapses to a single point, and the AUROC quietly becomes the balanced accuracy. Listing 31 shows it.
 
@@ -1392,8 +1395,8 @@ rntm <- system.time({
     cat("Held-out project:", rp, "\n")
     # Training and test set
     tst_cv <- df_splt[[rp]]
-    trn_ind <- df_noholz$pid != rp
-    trn_cv <- df_noholz[trn_ind, ]
+    trn_ind_cv <- df_noholz$pid != rp
+    trn_cv <- df_noholz[trn_ind_cv, ]
     # Fit ensemble
     cstp_cv <- rpart::rpart(
       replicate ~ .,
@@ -1430,7 +1433,7 @@ sapply(scrs, \(s) mean(s$actual == "success"))
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-**A Third Look at Performance.** The AUROC runs from 0.48 in ML3 (base rate 0.30) to 0.91 in ML1 (base rate 0.85). In ML3, with 10 study effects, the ensemble ranks no better than chance. In EERP and ML1 it ranks well, and RPP, the largest project, sits at 0.63. So some projects are indeed harder to predict from the reviewer metrics than others, and the base rates differ as much as the estimates do: in ML1, 85 percent of the study effects replicated, in ML3 only 30 percent. This matters for every performance metric that cuts the margin at zero, because the ensemble cuts at the threshold it learned on training data with base rates between 0.44 and 0.59, far from ML1's 0.85 or ML3's 0.30. Before we ask whether other hyperparameters do better (Module 7), we ask how firm each estimate is.
+**A Third Look at Performance.** The AUROC runs from 0.48 in ML3 (base rate 0.30) to 0.91 in ML1 (base rate 0.85). In ML3, with 10 study effects, the ensemble ranks no better than chance. In EERP and ML1 it ranks well, and RPP, the largest project, sits at 0.63. So some projects are indeed harder to predict from the reviewer metrics than others, and the base rates differ as much as the estimates do: in ML1, 85% of the study effects replicated, in ML3 only 30%. This matters for every performance metric that cuts the margin at zero, because the ensemble cuts at the threshold it learned on training data with base rates between 0.44 and 0.59, far from ML1's 0.85 or ML3's 0.30. Before we ask whether other hyperparameters do better (Module 7), we ask how firm each estimate is.
 :::
 
 ::: {.callout-important title="Changed since submission"}
@@ -1468,9 +1471,9 @@ all.equal(
 ## Bootstrap Intervals per Project
 
 ::: {.callout-note title="Add to tutorial"}
-Each estimate rests on one project, and the small projects hold few study effects: 10 in ML3, 13 in ML1. How much could an estimate move if the project had drawn different study effects? A *bootstrap* answers this. We resample the held-out study effects of a project with replacement, score the resample with the margins the ensemble already produced, and repeat this 1,000 times. The 2.5th and 97.5th percentiles of the resampled AUROCs give a 95 percent interval. The ensemble stays fixed, so the interval shows the uncertainty that comes from the project's study effects, not from refitting. A resample that happens to hold one class only has no AUROC and is dropped; the number of dropped draws is worth reporting, because a large share means the interval is too narrow. Listing [NEW] does this for one project, and the package for all six.
+Each estimate rests on one project, and the small projects hold few study effects: 10 in ML3, 13 in ML1. How much could an estimate move if the project had drawn different study effects? A *bootstrap* answers this. We resample the held-out study effects of a project with replacement, score the resample with the margins the ensemble already produced, and repeat this 1,000 times. The 2.5th and 97.5th percentiles of the resampled AUROCs give a 95% interval. The ensemble stays fixed, so the interval shows the uncertainty that comes from the project's study effects, not from refitting. A resample that happens to hold one class only has no AUROC and is dropped; the number of dropped draws is worth reporting, because a large share means the interval is too narrow. Listing [NEW] does this for one project, and the package for all six.
 
-The intervals are wide. RPP's 90 study effects give the narrowest, from 0.51 to 0.75; ML3's 10 give the widest, the whole range from 0 to 1, so its estimate of 0.48 says almost nothing. ML1's interval looks narrower than its 13 study effects warrant, because 12 percent of its draws held successes only and were dropped; the package warns about this. The widths follow the fold sizes, then, and so does the trust each estimate deserves. Note what the intervals do not give: an interval around the mean across projects. The folds share their training data and differ in size, so no simple formula yields an honest standard error for that mean [@bengio2004], which is one more reason to report the projects one by one.
+The intervals are wide. RPP's 90 study effects give the narrowest, from 0.51 to 0.75; ML3's 10 give the widest, the whole range from 0 to 1, so its estimate of 0.48 says almost nothing. ML1's interval looks narrower than its 13 study effects warrant, because 12% of its draws held successes only and were dropped; the package warns about this. The widths follow the fold sizes, then, and so does the trust each estimate deserves. Note what the intervals do not give: an interval around the mean across projects. The folds share their training data and differ in size, so no simple formula yields an honest standard error for that mean [@bengio2004], which is one more reason to report the projects one by one.
 :::
 
 #### Listing [NEW]
@@ -1512,7 +1515,7 @@ plot(ada_boot)
 
 The six AUROCs are uncertain at two levels. The first level is the project: the estimates differ from project to project, from 0.48 on ML3 to 0.91 on ML1, and this spread tells us what to expect from a new project. The second level is the study effect: each estimate rests on between 10 and 90 study effects, and a different set of studies would have given a different number. The bootstrap measures this second level. It resamples the study effects of one project, with the ensemble held fixed.
 
-Figure [NEW] shows both levels: the dots are the projects, the bands the study effects. Read together, they separate what the data support from what they do not. They support the main claim: the ensemble ranks study effects better than chance. Five of the six estimates lie above 0.5, and in three projects the whole 95 percent interval does. They do not support fine comparisons. ML3 has 10 study effects, and its interval runs from 0 to 1, so its low estimate is no evidence that the ensemble fails there. We therefore read the six estimates as a spread around a clear signal, and we do not interpret the gap between any two projects.
+Figure [NEW] shows both levels: the dots are the projects, the bands the study effects. Read together, they separate what the data support from what they do not. They support the main claim: the ensemble ranks study effects better than chance. Five of the six estimates lie above 0.5, and in three projects the whole 95% interval does. They do not support fine comparisons. ML3 has 10 study effects, and its interval runs from 0 to 1, so its low estimate is no evidence that the ensemble fails there. We therefore read the six estimates as a spread around a clear signal, and we do not interpret the gap between any two projects.
 
 The ensemble here is still untuned: it is the stump ensemble of Module 3. Module 7 tunes it, and the chosen setting scores at least 0.67 on every tuning project.
 :::
@@ -1523,7 +1526,7 @@ The ensemble here is still untuned: it is the stump ensemble of Module 3. Module
 
 #### Figure [NEW]
 
-The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it. The ensemble is the one of Module 3, 1,000 stumps at a learning rate of 1, refitted once per held-out project. The columns are the six held-out projects, in alphabetical order; each project has the color it has in Figure 1. The dot is the estimate on the held-out project; the bands are its bootstrap intervals at 50, 80 and 95 percent from 1,000 resamples of the project's study effects, with the ensemble held fixed. The thick, dark bar is the 50 percent interval, the medium bar the 80 percent interval, and the thin, pale line the 95 percent interval. The dashed line at 0.5 marks a random ranking. In ML1, 12 percent of the draws held successes only and were dropped, so its interval is too narrow. AUROC = area under the receiver operating characteristic curve; EERP = Experimental Economics Replication Project; ML1, ML2, ML3 = Many Labs 1, 2, 3; RPP = Reproducibility Project: Psychology; SSRP = Social Sciences Replication Project.
+The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it. The ensemble is the one of Module 3, 1,000 stumps at a learning rate of 1, refitted once per held-out project. The columns are the six held-out projects, in alphabetical order; each project has the color it has in Figure 1. The dot is the estimate on the held-out project; the bands are its bootstrap intervals at 50%, 80%, and 95% from 1,000 resamples of the project's study effects, with the ensemble held fixed. The thick, dark bar is the 50% interval, the medium bar the 80% interval, and the thin, pale line the 95% interval. The dashed line at 0.5 marks a random ranking. In ML1, 12% of the draws held successes only and were dropped, so its interval is too narrow. AUROC = area under the receiver operating characteristic curve; EERP = Experimental Economics Replication Project; ML1, ML2, ML3 = Many Labs 1, 2, 3; RPP = Reproducibility Project: Psychology; SSRP = Social Sciences Replication Project.
 
 ```{r figure-logocv}
 # Six estimates with their bands
@@ -1575,7 +1578,7 @@ Score the folds in one call with the adatutor package (about half a minute).
 logo_cv(ada_fit, data = df_noholz, group = "fold")
 ```
 
-Monte Carlo cross-validation is a random train-test split, repeated. With `logo_cv()` the split is a column with two levels, and the column of the test part is the estimate. Leave-one-group-out would hold each level out once, so the first call also trains on the 30 percent and scores the 70, the column named "train", which is thrown away. The `holdout` argument names the levels to hold out and skips the rest; it also makes the final test of Module 8, one project held out, the same call.
+Monte Carlo cross-validation is a random train-test split, repeated. With `logo_cv()` the split is a column with two levels, and the column of the test part is the estimate. Leave-one-group-out would hold each level out once, so the first call also trains on the 30% and scores the 70%, the column named "train", which is thrown away. The `holdout` argument names the levels to hold out and skips the rest; it also makes the final test of Module 8, one project held out, the same call.
 
 #### Listing [NEW]
 
@@ -1605,7 +1608,7 @@ ada_mc$estimates[1, "test", "auroc"]
 
 **todo** code in indexing too long. Ideas on how to make more readable? Store the result in a variable and then index it? Code in listing below then needs to change too...?
 
-Repeating the draw and keeping the test column each time gives the distribution of the Monte Carlo estimate (about a minute). Over twenty draws its median is 0.68, and its 2.5 and 97.5 percent quantiles are 0.55 and 0.75. That spread shows how much one estimate depends on the luck of the split, which the project folds, being fixed, cannot show.
+Repeating the draw and keeping the test column each time gives the distribution of the Monte Carlo estimate (about a minute). Over twenty draws its median is 0.68, and its 2.5% and 97.5% quantiles are 0.55 and 0.75. That spread shows how much one estimate depends on the luck of the split, which the project folds, being fixed, cannot show.
 
 #### Listing [NEW]
 
@@ -1615,9 +1618,9 @@ Repeat the draw 20 times, score the test part each time, and summarize the 20 es
 # 20 draws
 set.seed(112)
 auroc_mc <- numeric(20)
+n_tst <- round(0.3 * nrow(df_noholz))
 for (r in seq_len(20)) {
   df_noholz$part <- "train"
-  n_tst <- round(0.3 * nrow(df_noholz))
   tst_idx <- sample(nrow(df_noholz), n_tst)
   df_noholz$part[tst_idx] <- "test"
   ada_mc <- logo_cv(
@@ -1701,7 +1704,7 @@ Score every setting of the grid by leave-one-group-out cross-validation (under 5
 n_stg <- nrow(ada_grd)
 for (i in seq_len(n_stg)) {
   # Progress report
-  cat(sprintf("Setting %d/%d\n", i, n_stg))
+  cat("Setting", i, "of", n_stg, "\n")
   rntm <- system.time({
     # One LOGO-CV per setting
     logo_i <- rpart::rpart(
@@ -1964,7 +1967,7 @@ bootstrap(ada_holz, n_resample = 1000)
 ::: {.callout-note title="Add to tutorial"}
 `logo_cv()` runs the final test as well. With `holdout = "holz"`, it holds out HOLZ only: it trains the recipe of `ada_fnl` on the other six projects and scores HOLZ once. This is the call of Module 6 with a single held-out group. `all.equal()` compares its AUROC with that of Listing 35. The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 35.
 
-`bootstrap()` resamples HOLZ's 26 study effects 1,000 times, as in Module 6. The final ensemble reaches an AUROC of 0.77 on HOLZ, with a 95 percent interval from 0.54 to 0.94. The interval is wide. Its lower end lies only a little above chance. One project of 26 study effects cannot say more.
+`bootstrap()` resamples HOLZ's 26 study effects 1,000 times, as in Module 6. The final ensemble reaches an AUROC of 0.77 on HOLZ, with a 95% interval from 0.54 to 0.94. The interval is wide. Its lower end lies only a little above chance. One project of 26 study effects cannot say more.
 :::
 
 ::: {.callout-important title="Changed since submission"}
@@ -1978,7 +1981,7 @@ An AUROC of 0.77 says little on its own. It might reflect AdaBoost, or it might 
 
 Each benchmark gets the treatment AdaBoost got, as far as it applies. The logistic regression has nothing to tune (note: you might consider using product terms between predictors or interactions, but we got little out of it). We choose the tree's depth from 1 to 4 by the rule of Module 7, on the same six folds, and the rule picks depth 4. The forest runs at its defaults, 500 trees with two predictors tried per split. We did not tune it, because its pick moved with its randomness: another seed chose another setting. We tune XGBoost on a grid of its own hyperparameters, with a rule of its own: the best worst project, ties broken by `lower`. All five models are trained on the same six projects and scored once on HOLZ. Each is scored on a continuous score, AdaBoost on its margin and the others on their predicted probability of success. The AUROC is rank-based, so margins and probabilities compare directly. The package ships the results as the dataset `benchmark`, with all 17 performance metrics of `assess()`. Listing [NEW] loads it, and `data-raw/benchmark.R` holds the code that built it.
 
-On HOLZ, AdaBoost (0.77) is on par with the forest (0.76) and XGBoost (0.79), and ahead of the logistic regression and the tree (both 0.71). None of these differences is firm: all four scores lie well inside AdaBoost's own 95 percent interval on HOLZ, 0.54 to 0.94. On the six tuning projects, no model leads everywhere.
+On HOLZ, AdaBoost (0.77) is on par with the forest (0.76) and XGBoost (0.79), and ahead of the logistic regression and the tree (both 0.71). None of these differences is firm: all four scores lie well inside AdaBoost's own 95% interval on HOLZ, 0.54 to 0.94. On the six tuning projects, no model leads everywhere.
 
 :::
 
@@ -2093,10 +2096,10 @@ rntm_nst <- system.time({
     # Remove held-out project
     trn_cv <- df[df$pid != rp, ]
     # Inner loop: grid search
-    hp_grd <- ada_grd[, c("depth", "n_iter", "eta")]
+    ada_grd_inr <- ada_grd[, c("depth", "n_iter", "eta")]
     inr <- tune_logo_cv(
       ada_fit,
-      hp_grd,
+      ada_grd_inr,
       data = trn_cv,
       group = "pid"
     )
@@ -2361,7 +2364,7 @@ The example also shows a limit that no algorithm removes. @altmejd2019 already c
 
 The other two, `grow_tree()` and `predict_tree()`, call themselves, a technique called recursion. Recursion suits a tree, because each side of a split is a smaller tree. `grow_tree()` grows each side as a tree one level shallower, until the depth is used up, the group is too small, or no split makes it purer. `predict_tree()` follows each study effect down, one question at a time, to its leaf.
 
-The functions copy two defaults of `rpart()`. They skip a split that leaves fewer than 7 study effects on one side (`minbucket`), and they do not split a group of fewer than 20 (`minsplit`). For the comparison, we tell `rpart()` to keep every split (`cp = -1`). By default, it drops a split that lowers the error too little: for a stump, by less than 1 percent of the root's error.
+The functions copy two defaults of `rpart()`. They skip a split that leaves fewer than 7 study effects on one side (`minbucket`), and they do not split a group of fewer than 20 (`minsplit`). For the comparison, we tell `rpart()` to keep every split (`cp = -1`). By default, it drops a split that lowers the error too little: for a stump, by less than 1% of the root's error.
 
 #### Listing [NEW]
 
@@ -2393,9 +2396,9 @@ find_split <- function(x, y, w) {
       w_rgt <- sum(w[!lft])
       gini_lft <- measure_impurity(y[lft], w[lft])
       gini_rgt <- measure_impurity(y[!lft], w[!lft])
-      wg_lft <- w_lft * gini_lft
-      wg_rgt <- w_rgt * gini_rgt
-      gini_splt <- (wg_lft + wg_rgt) / sum(w)
+      wgini_lft <- w_lft * gini_lft
+      wgini_rgt <- w_rgt * gini_rgt
+      gini_splt <- (wgini_lft + wgini_rgt) / sum(w)
       if (gini_splt < gini_bst) {
         gini_bst <- gini_splt
         x_bst <- x_nm
@@ -2494,7 +2497,7 @@ Under `D2`, the weights that round 2 of Listing 24 fits its stump to, the first 
 - **Display.** `str(tree_crft, digits.d = 4)` shows the questions with their sides and leaves, each leaf with its class and `n_fx`, in 27 lines. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 70 lines.
 - **The name `n_fx`.** The leaf element takes the name that Listing 4 gives the number of study effects (`n_fx <- nrow(df)`). `rpart()` calls the same count `n` (`frame$n`); the leaf does not, because `n` would sit next to the predictor `n.o` (sample size).
 - **Defaults.** The functions copy `minsplit = 20` and `minbucket = 7` from `rpart.control()`. The check tree keeps every split with `cp = -1`, and `xval = 0` only skips rpart's cross-validation: with `xval = 10`, all 25 trees above are the same (`frame`, `splits` and `where`).
-- **The 1 percent rule.** The prose states rpart's default `cp` rule for stumps, which a reader who pastes `grow_tree()` into Listing 24 needs. With the rule (keep a stump's split only if it lowers the root's weighted error by more than 1 percent of that error), AdaBoost with `grow_tree(max_depth = 1)` and `predict_tree()` reproduces all 1,000 model weights of Listing 24 exactly (`identical()`), the same stump in every round, and its 97 rounds without a split (Module 4). Without the rule, every round splits, and the model weights part from those of Listing 24 at round 164.
+- **The 1% rule.** The prose states rpart's default `cp` rule for stumps, which a reader who pastes `grow_tree()` into Listing 24 needs. With the rule (keep a stump's split only if it lowers the root's weighted error by more than 1% of that error), AdaBoost with `grow_tree(max_depth = 1)` and `predict_tree()` reproduces all 1,000 model weights of Listing 24 exactly (`identical()`), the same stump in every round, and its 97 rounds without a split (Module 4). Without the rule, every round splits, and the model weights part from those of Listing 24 at round 164.
 - **Ties.** In an exact tie, the functions keep the first split in the order of `x_nms` and the cuts, while `rpart()` keeps the one its own arithmetic rounds higher. Under random weights (normalized `runif(m)`, seeds 1 to 1,000, depths 1 to 4: 4,000 trees), this changed a question in 51 trees, from 38 of the 1,000 weightings: `effect_size.o` for the functions against `n.o` for `rpart()` in 50, `power.o` against `p_value.o` in 1. None of these ties was at the first question. Each was in a group of 20 to 34 study effects, after two or three questions in a row, and there the two questions split the group the same way, but with the sides swapped. The functions' Gini impurities of the two were exactly equal, and rpart's improvement of its own split was higher by less than 3e-13 of its value. The retrodictions and test predictions matched in all 51, but new study effects can go another way: in 5 of the 51 trees, one study effect of the unused validation set got a different prediction.
 - **Leaf probabilities.** Under weights that sum to 1, the class probabilities of `rpart()` differ from the weighted shares, by up to 0.11 in the 4,025 trees above (the 25 and the 4,000; success at `h1`'s root: 0.450, not 0.475). The cause is a line in `rpart()` (rpart 4.1.27) that scales each class by `prior / pmax(1, counts)`, with `counts` the class weight totals, so totals below 1 count as 1.
 - **Classes.** This formula reproduced rpart's probabilities in all 22,128 leaves of the 4,025 trees, but `predict(type = "class")` reads the class from `frame$yval`, not from these probabilities: in 421 leaves, `yval` is not the class with the higher probability. `yval` was the weighted majority in every leaf. The functions' leaf classes matched rpart's in all 3,974 trees with the same questions, and the retrodictions and test predictions matched in all 4,025. AdaBoost uses only the classes.
@@ -2583,8 +2586,8 @@ for (i in seq_len(nrow(ada_grd_diy))) {
   # Module 6: LOGO-CV (Listing 32)
   for (rp in prj_nms) {
     tst_cv <- df_splt[[rp]]
-    trn_ind <- df_noholz$pid != rp
-    trn_cv <- df_noholz[trn_ind, ]
+    trn_ind_cv <- df_noholz$pid != rp
+    trn_cv <- df_noholz[trn_ind_cv, ]
     # Module 2: Tree (Listing 12)
     h_cv <- rpart::rpart(
       replicate ~ .,
@@ -2630,8 +2633,8 @@ for (i in seq_len(nrow(ada_grd_crft))) {
   # Module 6: LOGO-CV (Listing 32)
   for (rp in prj_nms) {
     tst_cv <- df_splt[[rp]]
-    trn_ind <- df_noholz$pid != rp
-    trn_cv <- df_noholz[trn_ind, ]
+    trn_ind_cv <- df_noholz$pid != rp
+    trn_cv <- df_noholz[trn_ind_cv, ]
     y_trn_cv <- trn_cv[, y_nm]
     m_cv <- nrow(trn_cv)
     # Module 3: Boosting (Listing 24)
