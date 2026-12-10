@@ -135,7 +135,7 @@ tutplot_cstump <- function(
   labels = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
-  height = tutplot_opts$col[["height"]],
+  height = 2,
   pointsize = tutplot_opts$pointsize
 ) {
   if (!inherits(fit, "rpart")) {
@@ -174,7 +174,15 @@ tutplot_cstump <- function(
     split.fun = relabel_splits(labels),
     yes.text = "Yes",
     no.text = "No",
-    nn.font = 1
+    nn.font = 1,
+    # with text at full size, rpart.plot() shrinks a stump to the middle
+    xcompact = FALSE,
+    ycompact = FALSE,
+    mar = c(0.5, 0, 0.5, 0),
+    # corners widen as the plot flattens: 1.25 keeps the width they had at the
+    # column height. `roundint` is named, or R would take `round` for it
+    roundint = TRUE,
+    round = 1.25
   )
 
   # read off the fit as given rather than the drawn copy; a stump that never

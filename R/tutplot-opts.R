@@ -7,7 +7,8 @@
 #' @format A list of nine settings:
 #' * `col`, `full`: Figure sizes in inches, 4.30 by 3.06 and 5.55 by 3.95.
 #'   `full` is the default size of [tutplot_logoscheme()] and
-#'   [tutplot_boundary()], `col` of the other figures.
+#'   [tutplot_boundary()], `col` of the other figures. [tutplot_cstump()]
+#'   takes the `col` width but is 2 inches tall.
 #' * `pointsize`: 9.
 #' * `mar_plain`, `mar_legend`: Margins. The legend version has more room on
 #'   top.

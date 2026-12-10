@@ -18,7 +18,7 @@ tutplot_cstump(
   labels = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
-  height = tutplot_opts$col[["height"]],
+  height = 2,
   pointsize = tutplot_opts$pointsize
 )
 
