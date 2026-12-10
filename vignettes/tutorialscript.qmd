@@ -1643,7 +1643,7 @@ The two designs answer different questions. Random folds hold out study effects 
 ::: {.callout-note title="Check in tutorial"}
 - This box and Exercise 1 cover the same ground. If the box is printed, Exercise 1 is dropped or shrinks to what the box does not do, the split ratios and the other learners; if the box stays out, Exercise 1 stays. One decision at port.
 - `monte-carlo-repeat` uses `holdout = "test"` (package item 9, 6 Nov); `monte-carlo` shows the two-column result on purpose.
-- The accuracy leak under random folds is from findings §2 (plain accuracy about 0.04 optimistic at 10 rounds); the box states it without a number.
+- The accuracy leak under random folds was recomputed on 10 Dec 2026: the six tuning projects, 20 random assignments of five folds, means over folds. For the ensemble of Module 3, accuracy is 0.62 under random folds against 0.47 under project folds, and the AUROC is 0.67 against 0.71. At 10 rounds, accuracy is 0.71 against 0.64, and the AUROC is 0.72 against 0.75. Accuracy was higher under random folds in all 20 assignments at both settings. Balanced accuracy leaks too at 1,000 rounds (0.62 against 0.54), not at 10 (0.70 against 0.70). The 0.04 of findings §2 was measured at 10 rounds on the five submitted projects. The box states the leak without a number.
 :::
 
 # Module 7: Hyperparameter Optimization
