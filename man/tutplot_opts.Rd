@@ -8,7 +8,8 @@ A list of nine settings:
 \itemize{
 \item \code{col}, \code{full}: Figure sizes in inches, 4.30 by 3.06 and 5.55 by 3.95.
 \code{full} is the default size of \code{\link[=tutplot_logoscheme]{tutplot_logoscheme()}} and
-\code{\link[=tutplot_boundary]{tutplot_boundary()}}, \code{col} of the other figures.
+\code{\link[=tutplot_boundary]{tutplot_boundary()}}, \code{col} of the other figures. \code{\link[=tutplot_cstump]{tutplot_cstump()}}
+takes the \code{col} width but is 2 inches tall.
 \item \code{pointsize}: 9.
 \item \code{mar_plain}, \code{mar_legend}: Margins. The legend version has more room on
 top.
