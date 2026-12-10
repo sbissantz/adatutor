@@ -168,7 +168,7 @@ draw_logo_cv <- function(
     positions,
     data_range[2] + padding * 1.5,
     n_labels,
-    cex = 0.75,
+    cex = tutplot_opts$cex_note,
     col = "gray30"
   )
 
@@ -182,7 +182,7 @@ draw_logo_cv <- function(
       side = 3,
       line = 0.25,
       adj = 1,
-      cex = 0.72,
+      cex = tutplot_opts$cex_note,
       col = "gray35"
     )
   }
@@ -192,7 +192,7 @@ draw_logo_cv <- function(
       side = 3,
       line = 0.25,
       adj = 0,
-      cex = 0.72,
+      cex = tutplot_opts$cex_note,
       col = "gray35"
     )
   }

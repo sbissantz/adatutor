@@ -1134,7 +1134,7 @@ test_that("the subtitle sits above the strip, and in place without it", {
   expect_identical(subtitle[[4]], 0.5)
 })
 
-test_that("the strip's three labels share one cex, 7 pt at pointsize 9", {
+test_that("the strip's three labels share one cex, 8 pt at pointsize 9", {
   out <- read_strip()
   labels <- list("Failure", "Success", "Boundary")
   cex <- vapply(
@@ -1144,18 +1144,21 @@ test_that("the strip's three labels share one cex, 7 pt at pointsize 9", {
   )
   expect_length(unique(cex), 1L)
   # the pdf device rounds a text size to whole points
-  expect_identical(round(cex[[1]] * tutplot_opts$pointsize), 7)
+  expect_identical(round(cex[[1]] * tutplot_opts$pointsize), 8)
 })
 
 test_that("a panel too narrow for the bar and its end labels gets no bar", {
   # draw_colorbar()'s half-width in inches on a panel `pin` inches wide: what
   # is left between the end labels, at most 0.18 of the panel
-  label_width <- max(measure_width(c("Failure", "Success"), cex = 0.8))
+  label_width <- max(measure_width(
+    c("Failure", "Success"),
+    cex = tutplot_opts$cex_note
+  ))
   find_half <- function(pin) {
     min(0.18 * pin, pin / 2 - 0.015 * pin - label_width)
   }
   normal <- read_strip()
-  # the threshold lies near 1.72 inches of device width at pointsize 9
+  # the threshold lies near 1.83 inches of device width at pointsize 9
   narrow <- expect_silent(read_strip(c(width = 1.6, height = 3)))
   # the case is real: the end labels leave the bar no width
   expect_lte(find_half(narrow$frame$pin[1]), 0)
@@ -1186,7 +1189,7 @@ test_that("a panel too narrow for the bar and its end labels gets no bar", {
   expect_identical(narrow$value, normal$value)
 
   # just above the threshold the bar is drawn, as wide as the rule allows
-  wide <- read_strip(c(width = 1.75, height = 3))
+  wide <- read_strip(c(width = 1.85, height = 3))
   usr <- wide$frame$usr
   pin <- wide$frame$pin[1]
   expect_gt(find_half(pin), 0)

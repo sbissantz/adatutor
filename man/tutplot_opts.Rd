@@ -4,16 +4,21 @@
 \alias{tutplot_opts}
 \title{Shared figure settings}
 \format{
-A list of nine settings:
+A list of ten settings:
 \itemize{
-\item \code{col}, \code{full}: Figure sizes in inches, 4.30 by 3.06 and 5.55 by 3.95.
-\code{full} is the default size of \code{\link[=tutplot_logoscheme]{tutplot_logoscheme()}} and
-\code{\link[=tutplot_boundary]{tutplot_boundary()}}, \code{col} of the other figures. \code{\link[=tutplot_cstump]{tutplot_cstump()}}
-takes the \code{col} width but is 2 inches tall.
-\item \code{pointsize}: 9.
+\item \code{col}, \code{full}: Figure sizes in inches, 3.345 by 2.8 and 6.94 by 4.94.
+The widths are the manuscript's column and text widths, so a figure
+prints at the size it is drawn. \code{full} is the default size of
+\code{\link[=tutplot_logoscheme]{tutplot_logoscheme()}} and \code{\link[=tutplot_boundary]{tutplot_boundary()}}, \code{col} of the other
+figures. \code{\link[=tutplot_cstump]{tutplot_cstump()}} takes the \code{col} width but is 1.6 inches tall.
+\item \code{pointsize}: 9. Axis titles and the text of a tree's nodes print at this
+size.
 \item \code{mar_plain}, \code{mar_legend}: Margins. The legend version has more room on
 top.
-\item \code{mgp}, \code{tcl}, \code{cex_axis}: Axis placement, tick length and label size.
+\item \code{mgp}, \code{tcl}: Axis placement and tick length.
+\item \code{cex_axis}, \code{cex_note}: Text sizes relative to \code{pointsize}, 0.9 each:
+\code{cex_axis} for tick labels, \code{cex_note} for legends, keys and labels
+inside a figure. A PDF draws text in whole points, so both print at 8 pt.
 \item \code{viridis_end}: 0.85, which stops the viridis palette before its yellow.
 }
 }

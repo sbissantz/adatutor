@@ -85,6 +85,14 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
   the settings in `tutplot_opts`. `viridis_tree()` colors an rpart tree for
   `rpart.plot::rpart.plot()`.
 
+* The figures print at the size they are drawn. `tutplot_opts` holds the
+  manuscript's column width, 3.345 inches, and text width, 6.94 inches, so
+  axis titles and the text in a tree's nodes print at 9 pt and all other
+  text at 8 pt, within the 8 to 14 pt that APA Style asks for. Subscripts
+  keep their usual smaller size.
+  `tutplot_cstump()` spreads the tree across the column instead of
+  shrinking it to the middle, and is 1.6 inches tall.
+
 ## New data
 
 * `altmext` holds 202 study effects from seven replication projects, those

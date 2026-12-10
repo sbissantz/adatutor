@@ -267,33 +267,32 @@ tutplot_boundary <- function(
     )
   }
 
+  # the text sizes of the other figures: ticks and titles
   graphics::axis(
     1,
     col = NA,
     col.ticks = "grey70",
     col.axis = "grey30",
-    cex.axis = 0.85
+    cex.axis = tutplot_opts$cex_axis
   )
   graphics::axis(
     2,
     col = NA,
     col.ticks = "grey70",
     col.axis = "grey30",
-    cex.axis = 0.85,
+    cex.axis = tutplot_opts$cex_axis,
     las = 1
   )
   graphics::mtext(
     if (is.null(xlab)) features[1] else xlab,
     side = 1,
     line = 2.7,
-    cex = 0.85,
     col = "grey30"
   )
   graphics::mtext(
     if (is.null(ylab)) features[2] else ylab,
     side = 2,
     line = 3.5,
-    cex = 0.85,
     col = "grey30"
   )
   if (!is.null(main)) {
@@ -312,7 +311,7 @@ tutplot_boundary <- function(
       3,
       line = if (strip_drawn) strip_layout$subtitle else 0.5,
       adj = 0,
-      cex = 0.78,
+      cex = tutplot_opts$cex_note,
       col = "grey45"
     )
   }
@@ -341,7 +340,7 @@ tutplot_boundary <- function(
       pt.lwd = 1.1,
       pt.cex = 1.2,
       bty = "n",
-      cex = 0.8,
+      cex = tutplot_opts$cex_note,
       text.col = "grey25",
       xpd = NA
     )
@@ -501,8 +500,8 @@ draw_colorbar <- function(opacity, labels) {
   # its ends carry the class names, so no caption
   usr <- graphics::par("usr")
   width <- usr[2] - usr[1]
-  # 7 pt at pointsize 9, the class legend's size
-  cex <- 0.8
+  # the class legend's size
+  cex <- tutplot_opts$cex_note
   low_label <- if (is.null(labels)) "Negative" else labels[1]
   high_label <- if (is.null(labels)) "Positive" else labels[2]
   center <- (usr[1] + usr[2]) / 2

@@ -28,10 +28,6 @@ Install the adatutor package from GitHub and load it.
 library(adatutor)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `pak::pak()` instead of `library(remotes)` and `install_github()`; install lines commented.
-:::
-
 # Empirical Example
 
 #### Listing 2
@@ -42,10 +38,6 @@ Load the dataset from the adatutor package.
 # Load data
 data(altmext)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- `altmext` (seven projects, 202 study effects) instead of `altmejd`.
-:::
 
 #### Listing 3
 
@@ -64,10 +56,6 @@ voi_nms <- c(x_nms, y_nm)
 # Shorten 'altmext'
 df <- altmext
 ```
-
-::: {.callout-important title="Changed since submission"}
-- Snake_case names (`x_nms`, `y_nm`, `voi_nms`); `altmext`.
-:::
 
 # Module 1: Data Splitting
 
@@ -104,12 +92,6 @@ trn <- df[trn_ind, ]
 tst <- df[!trn_ind, ]
 ```
 
-::: {.callout-important title="Changed since submission"}
-- A logical inclusion indicator (`trn_ind`) instead of negative indexing (`train_idx`).
-- `prp_trn` instead of `prop`.
-- The rest is the test set (`tst`), not `testvalid`.
-:::
-
 #### Listing 5
 
 Split the data 70/15/15 at random in one pass.
@@ -142,10 +124,6 @@ vld <- df[vld_ind, ]
 tst <- df[!trn_ind & !vld_ind, ]
 ```
 
-::: {.callout-important title="Changed since submission"}
-- One pass with `prp <- c(train = 0.7, valid = 0.15, test = 0.15)`, instead of a second step with `prop <- 0.5` on `testvalid` (15% of the whole is half of the remaining 30%).
-:::
-
 #### Listing 6
 
 Compare the outcome's balance in the full data and in the validation and test sets combined.
@@ -159,11 +137,6 @@ tbl_rst <- table(df$replicate[!trn_ind])
 proportions(tbl_org)
 proportions(tbl_rst)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- The held-out set via `!trn_ind` (`tbl_rst`), instead of `testvalid` (`tbl_testvalid`).
-- `tbl_org` instead of `tbl_orig`.
-:::
 
 #### Listing 7
 
@@ -201,12 +174,6 @@ splt_strt_diy <- list(
   test = df[!trn_ind, ]
 )
 ```
-
-::: {.callout-important title="Changed since submission"}
-- Lambdas (`\(set)`) instead of `function(set)`, and `set$eid` instead of `set[, "eid"]`.
-- `trn_smpl` and `trn_ind` instead of `strat_idx` and `train_idx`.
-- Returns the list `splt_strt_diy` (train, test) instead of `train` and `testvalid`.
-:::
 
 #### Listing 8
 
@@ -246,12 +213,6 @@ splt_strt_diy <- list(
 )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- One pass from the whole data: both set sizes per stratum count from all effects, and the validation sample is drawn from what the training sample left.
-- Returns the list `splt_strt_diy` (train, valid, test) instead of separate sets.
-- Lambdas and `set$eid`, as in Listing 7.
-:::
-
 #### Listing 9
 
 Draw a random 70/30 split and a stratified 70/15/15 split with the adatutor package.
@@ -269,14 +230,9 @@ splt_strt <- partition(df, prop = c(0.7, 0.15, 0.15), strata = "replicate")
 mapply(identical, splt_strt_diy, splt_strt)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `partition()` replaces `random_split()` and `stratified_split()`.
-- The stratified split is now 70/15/15, with a check against Listing 8.
-:::
-
 #### Figure 1
 
-Leave-one-group-out cross-validation (LOGO-CV), with the replication projects as the groups. From left to right, the data are first divided into six projects: Many Labs 1 (ML1, 13 study effects), the Reproducibility Project: Psychology (RPP, 90), Many Labs 3 (ML3, 10), the Experimental Economics Replication Project (EERP, 18), the Social Sciences Replication Project (SSRP, 21), and Many Labs 2 (ML2, 24), 176 study effects in all. A seventh project, the decision-market replications of Holzmeister et al. (HOLZ, 26), is held back for the final test and takes no part in the cross-validation. Row heights are proportional to project size, but no row is shorter than 6% of the total height, so ML3 appears slightly larger than its share. Each project keeps its color along its row: the first column shows each project in its full color, and in each iteration column the full-color box is the test set and the pale boxes are the training set. In Iteration 1, ML1 is the test set, and the model is trained on the other five projects. After training, the model is evaluated on the held-out ML1 study effects. The same steps are repeated with each of the other projects as the test set (Iterations 2--6), which yields six performance estimates. It is tempting to summarize them in a single number, but taken together, they give a richer picture of how well the model carries over to a new project.
+Leave-one-group-out cross-validation (LOGO-CV), with the replication projects as the groups.
 
 ```{r logo-cv-design-figure}
 tutplot_logoscheme(
@@ -292,10 +248,6 @@ tutplot_logoscheme(
 )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New figure.
-:::
-
 #### Listing 10
 
 Restore the stratified split from the adatutor package.
@@ -309,10 +261,6 @@ trn <- altmext_splits$train
 vld <- altmext_splits$valid
 tst <- altmext_splits$test
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing.
-:::
 
 # Module 2: Classification Stumps
 
@@ -330,10 +278,6 @@ table(trn$replicate[splt_cnd])
 # Study effects with power.o >= 0.927
 table(trn$replicate[!splt_cnd])
 ```
-
-::: {.callout-important title="Changed since submission"}
-- The cut is 0.927 on `altmext` (0.9305 on `altmejd`); `splt_cnd` instead of `splitcond`.
-:::
 
 #### Listing 12
 
@@ -355,15 +299,9 @@ cstp <- rpart::rpart(
 )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- Two predictors (`power.o + n.o`), the ones Figure 2 shows, instead of all four (`replicate ~ .`). Module 3 switches to all four in Listing 20.
-- `maxdepth` and `parms` passed directly instead of `treehypar <- rpart.control(...)`. The submitted `rpart.control(split = "gini")` was wrong: `split` belongs in `parms`.
-- `rpart::rpart()` instead of `library(rpart)`; `model = TRUE` keeps the training data for the figures.
-:::
-
 #### Figure 2
 
-A classification tree of depth 1 or, equivalently, a classification stump. The stump was fitted to the training data using two reviewer metrics: the power and the sample size of the original study. The upper rectangle is the root node, the two lower rectangles are the leaf nodes. The root node is split at a power of 0.927. Study effects for which the condition "Power < 0.927" holds take the branch marked "Yes" to the left; the others take the branch marked "No" to the right. The left leaf node contains about 63% of the training data and the right leaf node about 37%. The label in each node ("Success", "Failure") is the stump's prediction for each study effect in that node. Below the label, each node shows how many of its study effects belong to the predicted class, out of all study effects in the node, and the node's share of the training data. For example, the left leaf predicts failure for every study effect with a power below 0.927. In the training data, 62 of these 89 study effects did fail. A node's color shows its share of successes, from purple (none) through teal to yellow (all), on the color scale of Figure 3.
+A classification tree of depth 1 or, equivalently, a classification stump.
 
 ```{r stump-figure}
 # Stump of Listing 12, as a tree
@@ -373,12 +311,6 @@ tutplot_cstump(
   labels = c(power.o = "Power", n.o = "Sample Size")
 )
 ```
-
-::: {.callout-important title="Changed since submission"}
-- Drawn by `tutplot_cstump()` from the stump of Listing 12 (`cstump_int` is gone).
-- On `altmext`: 0.927, 63% / 37%, 62 of 89 (submitted: 0.9305, 62% / 38%, 49 of 66).
-- Readable labels: the split reads "Power", the class names are in title case, and the branch tags read "Yes" and "No" in upright type.
-:::
 
 #### Listing 13
 
@@ -398,13 +330,9 @@ cstp |>
   )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `viridis_tree()` colors instead of `box.palette = "BuGy"`; `rpart.plot::rpart.plot()` instead of `library(rpart.plot)`.
-:::
-
 #### Figure 3
 
-The decision boundary of a classification stump. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. Because a classification stump is a tree of depth 1, only one characteristic, power, separates successfully replicated study effects from failed ones. The decision boundary is the vertical line at a power of 0.927. The stump predicts success for every point in the green region and failure for every point in the blue region. The color bar above the panel gives the scale: the color of a region shows the share of successes in its leaf, from purple (none) through teal to yellow (all), so the left leaf, with 30% successes, is blue, and the right leaf, with 77%, is green. The mark labeled "Boundary" sits at the middle of the bar, a share of 0.5, where the prediction tips from failure to success. The dots are the 141 study effects of the training set. Yellow dots are study effects that replicated; purple dots are those that failed. The paler, smaller dots are misclassifications: study effects that replicated but lie in the blue region, and study effects that failed but lie in the green region. The stump misclassifies 39 of the 141 study effects: 27 that replicated, in the blue region, and 12 that failed, in the green region.
+The decision boundary of a classification stump.
 
 ```{r stump-boundary-figure}
 # Stump of Listing 12, as a boundary
@@ -416,15 +344,9 @@ tutplot_boundary(
 )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New chunk: the submitted figure had no code. Drawn by `tutplot_boundary()` from the stump of Listing 12.
-- Axis labels (R1.C7) and viridis colors: blue and green regions, purple and yellow dots, a color-bar legend. The caption follows (submitted: gray triangles and blue circles).
-- Misclassified study effects are drawn paler and smaller; the color bar carries a "Boundary" mark; the boundary line is thinner; the axis titles read "Power" and "Sample Size".
-:::
-
 #### Figure 4
 
-The Gini impurity for a two-class classification problem. The x-axis is the proportion of Class 1 (e.g., the proportion of successes in the empirical example). The y-axis is the Gini impurity. The Gini impurity is highest when both classes are equally frequent, that is, when the proportion of Class 1 is 0.5 and there are as many successes as failures. The more homogeneous a node becomes, the lower its impurity. It is zero when a node holds only one class (only successes or only failures).
+The Gini impurity for a two-class classification problem.
 
 ```{r gini-figure}
 # Visualize
@@ -433,10 +355,6 @@ tutplot_gini(
   lwd = 2
 )
 ```
-
-::: {.callout-important title="Changed since submission"}
-- Drawn by `tutplot_gini()`: one viridis color and a grid.
-:::
 
 #### Listing 14
 
@@ -455,12 +373,6 @@ cuts <- (pwr_srt[-1] + pwr_srt[-n_pwr]) / 2
 # Find position of value '0.927'
 which(round(cuts, 4) == 0.927)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- Because of the new data, the cut is 0.927, at position 89 (submitted: 0.9305).
-- `cuts` instead of `adjmeans`, with the number of values named first (`n_pwr`); the comment "Adjacent means" stays.
-- `pwr_srt` instead of `power_srt`.
-:::
 
 #### Listing 15
 
@@ -506,12 +418,6 @@ cstp_eq |>
   )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- Two predictors, as in Listing 12; `cstp_eq` instead of overwriting `cstump`.
-- `weights = D`: the submitted `weight = D` relied on partial argument matching.
-- `rpart::rpart()`, `rpart.plot::rpart.plot()` and `viridis_tree()` instead of `library()` calls and `box.palette = "BuGy"`.
-:::
-
 #### Listing 17
 
 Refit the stump with random weights to show how the weights change it.
@@ -547,14 +453,9 @@ cstp_ast |>
   )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `runif(m)` instead of `runif(107)`: the literal breaks whenever `trn` has another size, the likely cause of the error in R2.C5. Module 1 now ends by restoring `altmext_splits`, so `trn` is the same for every reader.
-- Two predictors, as in Listing 12; `weights = D` (submitted: `weight = D`).
-:::
-
 #### Figure 5
 
-A classification stump fitted with normalized random weights. As in Figure 2, the stump splits on power, now at 0.9206 (0.921 when rounded) instead of 0.927, and study effects for which the condition holds take the branch marked "Yes" to the left. The argument `extra = 100` of `rpart.plot()` simplifies the node labels. Each node shows only the predicted class and its share of the total weight, not of the study effects: the left leaf holds 86 of the 141 study effects but 59.85% of the weight, and the right leaf 55 study effects and 40.15% of the weight. A node's color shows its weighted share of successes, on the color scale of Figure 3.
+A classification stump fitted with normalized random weights.
 
 ```{r stump-random-weights-figure}
 # Stump of Listing 17
@@ -567,22 +468,6 @@ tutplot_cstump(
   )
 )
 ```
-
-::: {.callout-important title="Changed since submission"}
-- Drawn by `tutplot_cstump()`; splits on `power.o` at 0.921 (submitted: on `p_value.o`, from the four-predictor stump).
-- Readable labels as in Figure 2; the figure prints the cutpoint as 0.9206.
-:::
-
-##### TODO: Moving beyond classification stump Add trees 
-A stump splits the data once. A deeper classification tree repeats this step: it splits each of the two groups again, by the same rule, using only the study effects in that group. A tree of depth 2 thus asks up to two questions in a row and ends in up to four leaves. A tree of depth 3 asks up to three. In rpart(), the argument maxdepth sets how often the tree may split in a row. We continue with stumps, the classic weak learner for AdaBoost, (easier to understand and implement) but challenge this assumption, returning to tree depth as a hyperparameter in Module 7. Appendix B grows such a tree by hand, one question at a time.
-(1) Add a code with maxdepth 2
-(2) Add code for plot 
-(3) Add a tutplot?
-Note: Add a tutplot? with the tree and show the code?
-
-You can apply all these principles to a node two grow deeper trees. Just ask a secon question, such as "among those study effects with a power below 0.927, which ones have a sample size below 50?"
-
-Note what happens: the variables (power.o) and (n.o) start to interact. So you move from a main effect to an interaction effect. Or this is how stumpts grow to trees and from a modeling perspective we transition from main to interactions effects and the resons why trees allow to model such interactions. (Kumar et al.,  p.)
 
 # Module 3: AdaBoost
 
@@ -613,10 +498,6 @@ y_trn[i]
 cbind(x_trn, y_trn)[i:m, ]
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `x_nms` and `y_nm` (`prednms`, `outnme`); one statement per line instead of `;`.
-:::
-
 #### Listing 19
 
 Initialize the observation weights.
@@ -643,11 +524,6 @@ h1 <- rpart::rpart(
 )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `maxdepth` and `parms` passed directly instead of `treehypar <- rpart.control(maxdepth = 1, split = "gini")`, which was wrong: `split` belongs in `parms`.
-- `rpart::rpart()` instead of `rpart()`. All four predictors, as submitted: this is the stump of the Listing 13 note (`p_value.o` at 0.0007, leaves 90 and 51).
-:::
-
 #### Listing 21
 
 Generate the stump's retrodictions and calculate its weighted error.
@@ -663,10 +539,6 @@ y_rtr <- predict(
 # Retrodictive error
 eps <- sum(D1 * (y_rtr != y_trn))
 ```
-
-::: {.callout-important title="Changed since submission"}
-- `y_rtr` (`yretro`); `newdata = trn[, x_nms]` (`voinms`), as in Listing 25 and Module 5.
-:::
 
 #### Listing 22
 
@@ -692,13 +564,9 @@ eta <- 1
 alp1 <- 0.5 * log(perf / eps) * eta
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `0.5` instead of `1/2`, as in Listing 25 and in the package.
-:::
-
 #### Figure 6
 
-The model weight of a classification stump ($\alpha_t$) as a function of its performance ($1-\epsilon_t$), for three learning rates ($\eta$). The better a stump performs, the larger its weight; equivalently, the lower its error ($\epsilon_t$), the larger its weight. The learning rate scales the weight: $\eta = 1$ leaves it as it is, smaller values shrink it. The three curves differ in color only; the legend above the panel names their learning rates. The dot marks the first stump of Listing 23, with a performance of 0.730 and a model weight of 0.499. Module 7 shows how to choose the learning rate.
+The model weight of a classification stump ($\alpha_t$) as a function of its performance ($1-\epsilon_t$), for three learning rates ($\eta$).
 
 ```{r ada-model-weight-figure}
 # Model weight by performance
@@ -707,14 +575,6 @@ tutplot_modelweight(
   marked_perf = perf
 )
 ```
-
-<!-- check the module numbers after the module split -->
-
-::: {.callout-important title="Changed since submission"}
-- Drawn by `tutplot_modelweight()`; the dot marks the first stump (performance 0.730, model weight 0.499).
-- Three solid curves, told apart by color only (submitted: solid, dashed and dot-dashed lines in black, gray and blue).
-- "Model weight" replaces "importance" on the y-axis and in the caption: Module 4 uses "importance" for predictors.
-:::
 
 #### Listing 24
 
@@ -734,13 +594,9 @@ Z1 <- sum(D2_raw)
 D2 <- D2_raw / Z1
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `y_rtr` (`yretro`).
-:::
-
 #### Figure 7
 
-The update factor ($e^{-\alpha_t\chi_t}$) by classification result, for three model weights. A correctly classified study effect has $\chi_t = 1$, and its weight shrinks for the next round by a factor below 1 (right). A misclassified one has $\chi_t = -1$, and its weight grows by a factor above 1 (left). The heavier the model, the stronger the update in both directions. The middle curve uses the first stump's model weight of 0.499; the other two use 0.7 and 0.3. The legend names the three curves "Larger $\alpha_t$", "$\alpha_1$", and "Smaller $\alpha_t$". The y-axis marks the six factors and 1; at the first stump's model weight, for example, a weight shrinks by a factor of 0.61 or grows by a factor of 1.65. The dashed line marks a factor of 1, at which a weight stays the same. The dotted curves only join the two factors of each model weight; $\chi_t$ takes only the values $-1$ and $1$.
+The update factor ($e^{-\alpha_t\chi_t}$) by classification result, for three model weights.
 
 ```{r ada-update-factor-figure}
 # Three model weights
@@ -750,26 +606,14 @@ alp_int <- c(0.7, round(alp1, 3), 0.3)
 tutplot_updatefactor(alpha = alp_int)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- The curves sit at 0.7, $\alpha_1$ (0.499) and 0.3 (submitted: 0.719, 0.619, 0.519); the legend reads "Larger $\alpha_t$", "$\alpha_1$" and "Smaller $\alpha_t$", without numbers (submitted: $a_t$ and the three numbers).
-- One dot shape for all three curves, told apart by color only (submitted: dot, triangle and square).
-- The y-axis marks the six factors and 1, with two decimals, and the grid is gone (submitted: ordinary ticks and a grid).
-:::
-
 #### Figure 8
 
-The weights of the first 25 study effects in the training set before ($D_1$) and after ($D_2$) the first round. Each study effect has two dots: one at its initial weight and one at its weight after the first round. As in Figure 3, yellow dots are study effects that replicated and purple dots those that failed. The x-axis numbers the study effects by their row in the training set: a tick marks each one, and every fifth is numbered. Every initial weight is 1/141. The y-axis marks 0 and the three weights the dots take: 0.0049, 0.0071 (that is, 1/141), and 0.0132. A study effect the first stump misclassified gains weight and moves up; the others lose weight and move down. Nine of the 25 were misclassified, eight of them study effects that replicated. A dotted line joins the two weights of each study effect. The dots are sized by weight, so heavier study effects are drawn larger.
+The weights of the first 25 study effects in the training set before ($D_1$) and after ($D_2$) the first round.
 
 ```{r ada-weight-update-figure}
 # Weights before and after round 1
 tutplot_weightupdate(d1 = D1, d2 = D2)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New drawing by `tutplot_weightupdate()`: dots sized by weight and filled with the observed class, yellow for success and purple for failure, as in Figure 3, and no mark for the misclassified study effects, which are the dots that moved up (submitted: gray weights with a green or red dot in the middle). On `altmext`, 9 of the first 25 are misclassified, 8 of them successes.
-- A tick marks every data point; the numbers stay at 1, 5, 10, and so on.
-- The legend names the two classes, "Success" and "Failure" (submitted: $D_1$ and $D_2$); the y-axis marks 0, 0.0049, 0.0071 and 0.0132.
-:::
 
 #### Listing 25
 
@@ -815,13 +659,6 @@ names(ada_diy) <- paste0("t", seq_len(n_tree))
 cat("Model weight 1:", ada_diy$t1$alpha)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `n_tree` instead of `T`, which is R's alias of `TRUE`; `ada_diy` instead of `fit`.
-- `eps` and `alp` instead of `e` and `a`: the names of Listings 21 to 24, short for the symbols $\epsilon$ and $\alpha$ of the equations; `list(h = h, alpha = alp)`.
-- `maxdepth = 1` passed directly (no `treehypar`); `rpart::rpart()`; `predict(h, ...)` without `object =`; parentheses around `D * exp(-alp * chi)` dropped.
-- Runtime: about 3 seconds, not "about a minute" (caption).
-:::
-
 #### Listing 26
 
 Fit the same ensemble with the adatutor package.
@@ -842,12 +679,6 @@ ada_fit <- rpart::rpart(
 # Verification
 identical(sapply(ada_diy, "[[", "alpha"), sapply(ada_fit, "[[", "alpha"))
 ```
-
-<!-- check the module numbers after the module split -->
-
-::: {.callout-important title="Changed since submission"}
-- New listing: `adaboost()` replaces the submitted `trainAda()` of Module 4's "Two Wrapper Functions", which the script drops. It takes the fitted stump, not `maxdepth`, and returns one element per round, `h` and `alpha`.
-:::
 
 # Module 4: A Glimpse at Feature Importance
 
@@ -880,10 +711,6 @@ imp_diy <- imp_diy / sum(imp_diy) * 100
 sort(imp_diy, decreasing = TRUE)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C6). It loops over `ada_fit`, the fit the handoff after Listing 25 switched to.
-:::
-
 #### Listing 28
 
 Compute and visualize the same importance with the adatutor package.
@@ -900,13 +727,9 @@ imp_vec <- setNames(imp_fit$importance, imp_fit$variable)
 identical(sort(imp_diy, decreasing = TRUE), imp_vec)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C6): `gauge()` and its `plot()` method are new in the package.
-:::
-
 #### Figure 9
 
-The relative importance of the four predictors in the 1,000 boosted stumps of Module 3. All four predictors describe the original study. For each predictor, the line and dot show the summed model weights of the stumps that split on it, as a percentage of the total. The 97 stumps that did not split count for no predictor. The *p* value of the original study carries about a third of the weight. Power, sample size, and effect size share the rest, with between 21% and 24% each. The colors only tell the predictors apart.
+The relative importance of the four predictors in the 1,000 boosted stumps of Module 3.
 
 ```{r importance-figure}
 # Lollipop chart
@@ -920,10 +743,6 @@ tutplot_importance(
   )
 )
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New figure (R1.C6), drawn by `tutplot_importance()` on the result of `gauge()`. The `plot()` call of the shortcut draws the same chart, with the variable names as typed and the axis title in sentence case.
-:::
 
 #### Listing 29
 
@@ -958,10 +777,6 @@ imp_deep <- imp_deep / sum(imp_deep) * 100
 sort(imp_deep, decreasing = TRUE)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C6), inside a box: a depth-4 learner, ten rounds, the share loop. `method = "class"` as in Listing 20.
-:::
-
 # Module 5: Retrodictions and Predictions
 
 #### Listing 30
@@ -993,11 +808,6 @@ y_rtr_mgn_diy <- as.vector(alp_fit %*% t(y_rtr_1m1))
 y_rtr_cls_diy <- sign(y_rtr_mgn_diy)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `ada_fit`, `h_fit`, `alp_fit` (was `fit`, `h`, `a`) and `x_nms` (was `prednms`); `y_rtr_cstp` and `y_rtr_1m1` (was `yretro_stumps`, overwritten by the recode).
-- The vote in its own object, `y_rtr_mgn_diy`, as a plain vector (`as.vector()`; the submitted `a %*% t(...)` left a 1-by-m matrix), and `y_rtr_cls_diy` as its sign (was `yretro_ada`). The `sapply()` call is spread over lines.
-:::
-
 #### Listing 31
 
 Generate the same retrodictions with a loop in place of matrix multiplication.
@@ -1012,10 +822,6 @@ for (i in seq_len(m)) {
 # Verification
 identical(y_rtr_loop, y_rtr_cls_diy)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- The loop runs and verifies itself: `i` as the index (the submitted loop used `m` as both the count and the index), `alp_fit` and `y_rtr_1m1` (was `a`, `yretro_stumps`), and the result in `y_rtr_loop` with an `identical()` check instead of overwriting the matrix product.
-:::
 
 #### Listing 32
 
@@ -1033,13 +839,9 @@ identical(y_rtr_cls_diy, y_rtr_cls)
 identical(y_rtr_mgn_diy, y_rtr_mgn)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing: `predict()` on the fit of `adaboost()`, with `type = "class"` for the labels and `type = "margin"` for the vote itself. It reports when the data it scores were also used for training.
-:::
-
 #### Figure 10
 
-The decision boundary of 1,000 boosted classification stumps: the stump of Figure 3, boosted as in Listing 25. The x-axis shows the power of the original study, the y-axis its sample size. So the y-axis does not show the outcome variable, but a second study characteristic. The shading shows the margin, the weighted vote of Listing 30, on the color scale above the panel: purple where the ensemble votes for failure, yellow where it votes for success, and teal in between, where the vote is close to a tie. The further a color sits from that middle, the larger the vote. The color bar runs from a margin of $-5.4$ to $5.4$, set by the largest margin in the panel, so a color does not mean the same as in Figure 3, where it shows the share of successes in a leaf. The black lines are the boundary, where the margin is zero. The mark labeled "Boundary" at the middle of the bar is this zero. The dots are the 141 study effects of the training set, as in Figure 3. Yellow dots are study effects that replicated; purple dots are those that failed. The ensemble classifies all 141 correctly, so no dot is drawn pale. Where the stump of Figure 3 draws one vertical line, the ensemble cuts the plane into many rectangles, because each split falls on one of the two predictors.
+The decision boundary of 1,000 boosted classification stumps: the stump of Figure 3, boosted as in Listing 25.
 
 ```{r ada-boundary-figure}
 # Boost stump of Figure 3
@@ -1058,12 +860,6 @@ tutplot_boundary(
   ylab = "Sample Size"
 )
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New chunk: the submitted figure had no code. `ada_two` is the stump of Listing 12 boosted for `n_tree` rounds (submitted: 500 trees), drawn by `tutplot_boundary()` as Figure 3 is.
-- The margin surface with its color bar instead of two flat regions; viridis colors and axis labels (R1.C7). The caption follows (submitted: gray and blue regions, gray triangles and blue circles).
-- As in Figure 3: the "Boundary" mark on the color bar, thinner boundary lines, and the axis titles "Power" and "Sample Size".
-:::
 
 #### Listing 33
 
@@ -1091,10 +887,6 @@ y_prd_mgn_diy <- as.vector(alp_fit %*% t(y_prd_1m1))
 y_prd_cls_diy <- sign(y_prd_mgn_diy)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- Mirrors Listing 30 line for line, with `tst` as the data source: `y_nm` and `x_nms` (was `outnme`, `prednms`); `h_fit`, `alp_fit` (was `h`, `a`); `y_prd_cstp` and `y_prd_1m1` (was `ypred_stumps`, overwritten by the recode); `y_prd_mgn_diy` and `y_prd_cls_diy` (was `ypred_ada`, a 1-by-m matrix).
-:::
-
 #### Listing 34
 
 Generate the same predictions with the adatutor package, as class labels and as margins.
@@ -1119,10 +911,6 @@ identical(y_prd_cls_diy, y_prd_cls)
 identical(y_prd_mgn_diy, y_prd_mgn)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing: `predict()` on the test set, both types.
-:::
-
 # Module 6: Evaluating an Ensemble
 
 #### Listing 35
@@ -1134,10 +922,6 @@ Tabulate the ensemble's retrodictions against the observed outcomes (retrodictiv
 table(y_trn, y_rtr_cls)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `y_rtr_cls` from the shortcut (was `yretro_ada`); the comment on the same line.
-:::
-
 #### Listing 36
 
 Tabulate the ensemble's predictions against the observed outcomes (predictive performance).
@@ -1146,10 +930,6 @@ Tabulate the ensemble's predictions against the observed outcomes (predictive pe
 # Confusion matrix: imperfect predictions
 table(y_tst, y_prd_cls)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- `y_prd_cls` from the shortcut (was `ypred_ada`); the comment on the same line.
-:::
 
 ## Performance Metrics
 
@@ -1183,12 +963,6 @@ auroc(y_tst, y_prd_cls)
 auroc(y_tst, y_prd_mgn)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- The AUROC is scored on the margin, `y_prd_mgn`. The submitted listing fed class labels to `auc(roc())`, so its "AUC" of 0.685 was a balanced accuracy (findings §1); the PRROC package [@grau2015] replaces the AUC package, through the package function `auroc()`. New lines (R1.C5): the test set's base rate, sensitivity, specificity and balanced accuracy. The AUPRC and the precision at k are not computed by hand (author, 22 Nov: the focus is the AUROC); `assess()` in the adatutor shortcut reports them. The confusion matrix takes `(y_tst, y_prd_cls)` as Listing 36 does (submitted: `table(ypred, y_test)`). The base rates per project move to Listing 39; their average is gone.
-- New line after the balanced accuracy: the AUROC on the class labels, which prints the balanced accuracy again (findings §1). Name it in the letter, since `latexdiff` cannot mark code.
-- "Two Wrapper Functions" and its submitted Listing 30 are dropped: the package handoffs of Modules 3 and 5 replace them, and `adaboost()` and `predict()` replace `trainAda()` and `testAda()`.
-:::
-
 #### Listing 38
 
 Compute more performance metrics with the adatutor package.
@@ -1197,10 +971,6 @@ Compute more performance metrics with the adatutor package.
 # Multiple metrics in one call
 assess(y_tst, score = y_prd_mgn)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C5): `assess()` is new in the package.
-:::
 
 ## Leave-One-Group-Out Cross-Validation
 
@@ -1264,10 +1034,6 @@ auroc_cv
 sapply(scrs, \(s) mean(s$actual == "success"))
 ```
 
-::: {.callout-important title="Changed since submission"}
-- The HOLZ hold-out opens the listing (new: the submitted data had no HOLZ). The fold objects are `trn_cv` and `tst_cv`, so the split of Module 1 stays intact (submitted: `train`, `test`). `adaboost()` and `predict(type = "margin")` replace `trainAda()` and `testAda()`, `auroc()` replaces `auc(roc())`; the submitted loop scored class labels, so its "AUC" values were balanced accuracies (findings §1). The loop stores the held-out margins with the outcomes; the AUROC and the base rate per project are computed after it. `n_tree` and `eta` from Listing 25 instead of literal values; `verbose = FALSE`, and the progress line per project is a `cat()` (submitted: `message()`). The mean across projects is gone (R1.C4.a; Bengio & Grandvalet, 2004). Six tuning projects, with ML2 (submitted: five).
-:::
-
 #### Listing 40
 
 Run the same cross-validation with the adatutor package (about half a minute).
@@ -1287,10 +1053,6 @@ all.equal(
   auroc_cv
 )
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing: `logo_cv()` on the fit of Module 3.
-:::
 
 ## Bootstrap Intervals per Project
 
@@ -1313,10 +1075,6 @@ sum(is.na(auroc_boot))
 quantile(auroc_boot, c(0.025, 0.975), na.rm = TRUE)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C4.b).
-:::
-
 #### Listing 42
 
 Bootstrap every held-out project with the adatutor package.
@@ -1328,22 +1086,14 @@ ada_boot <- bootstrap(ada_logo, n_resample = 1000)
 plot(ada_boot)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C4.b): `bootstrap()` is new in the package.
-:::
-
 #### Figure 11
 
-The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it. The ensemble is the one of Module 3, 1,000 stumps at a learning rate of 1, refitted once per held-out project. The columns are the six held-out projects, in alphabetical order; each project has the color it has in Figure 1. The dot is the estimate on the held-out project; the bands are its bootstrap intervals at 50%, 80%, and 95% from 1,000 resamples of the project's study effects, with the ensemble held fixed. The thick, dark bar is the 50% interval, the medium bar the 80% interval, and the thin, pale line the 95% interval. The dashed line at 0.5 marks a random ranking. In ML1, 12% of the draws held successes only and were dropped, so its interval is too narrow. AUROC = area under the receiver operating characteristic curve; EERP = Experimental Economics Replication Project; ML1, ML2, ML3 = Many Labs 1, 2, 3; RPP = Reproducibility Project: Psychology; SSRP = Social Sciences Replication Project.
+The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it.
 
 ```{r bootstrap-figure}
 # Six estimates with their bands
 tutplot_logocv(ada_boot)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New figure (R1.C4.b), drawn by `tutplot_logocv()`.
-:::
 
 ## Beyond Projects as Groups
 
@@ -1440,11 +1190,6 @@ ada_grd[prj_nms] <- NA_real_
 ada_grd$runtime <- NA_real_
 ```
 
-::: {.callout-important title="Changed since submission"}
-- `n_iter` (was `T`), the name the package reads; the comments name the level of each hyperparameter.
-- The containers follow `expand.grid()`: one column per tuning project from `prj_nms` of Listing 39, so ML2 is in and HOLZ is out (submitted: five named `NA` columns inside `expand.grid()`, plus `auc.mean`). The summary columns are added in Listing 49, where they are computed.
-:::
-
 #### Listing 49
 
 Score every setting of the grid by leave-one-group-out cross-validation (under 5 minutes).
@@ -1490,14 +1235,6 @@ ada_grd$lower <- ada_grd$mean - ada_grd$sd
 round(ada_grd[order(-ada_grd$lower), ], 2)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- The inner loop is one pipeline per setting, `rpart()` into `adaboost()` into `logo_cv()` (submitted: the loop of Listing 32 written out with `trainAda()`, `testAda()` and `auc(roc())` on class labels, so its "AUC" was a balanced accuracy, findings §1; its `treehypar = rpart.control(maxdepth = )` also reset `cp`, `xval` and `maxsurrogate` to rpart's defaults, findings §9).
-- `replicate ~ .` on `df_noholz[, voi_nms]`, as in Listing 39; `df_noholz` and the six tuning projects (submitted: `df` and five); `trn` and `tst` of Module 1 are no longer overwritten.
-- `lower`, the mean minus the SD, ranks the settings (submitted: the plain mean); the summary columns `mean`, `sd` and `lower` are computed after the loop in snake_case (submitted: `auc.mean` inside the loop).
-- The progress line is one `cat()` with the setting's index and the number of settings, `n_stg`.
-- Run time: about 3 minutes on this machine, as submitted.
-:::
-
 #### Listing 50
 
 Score the same grid with the adatutor package on four cores (under a minute).
@@ -1516,10 +1253,6 @@ ada_tune <- tune_logo_cv(
 auroc_pkg <- ada_tune$estimates[, prj_nms, "auroc"]
 all.equal(unname(auroc_pkg), unname(auroc_prj))
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing: the one-call grid search through `tune_logo_cv()`, checked against Listing 49 with `all.equal()`. `tune_logo_cv()` is new in the package, and so is its `cores` argument.
-:::
 
 ## Random Search
 
@@ -1558,11 +1291,6 @@ rntm_rnd[["elapsed"]]
 summary(ada_tune_rnd, metric = "auroc")
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listings. The submitted intro promised that the grid search "can be easily adapted to do a random grid search"; these two do it, and Exercise 4.2, which asked readers to implement it, is dropped.
-- Split in two (author, 22 Nov): the first listing holds the teaching point, the draw, and uses no package function; the second scores the draw, by the loop or by the call, as the reader prefers. The random folds and the Monte Carlo split of Module 6 follow the same pattern. Both routes were run for all three and agree (`all.equal()`).
-:::
-
 ## A Larger Grid
 
 #### Listing 53
@@ -1588,11 +1316,6 @@ round(ada_top, 3)
 # Chosen setting
 ada_bst <- ada_top[1, ]
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing: `hypergrid` is new in the package (R1.C2 asked for more than "a grid that runs fast").
-- `summary()` ranks the settings by `lower`, and with `by = "depth"` it keeps the best setting of each depth; the listing chooses the first. `summary()` for `hypergrid` is new in the package. `ada_bst` carries `depth`, `n_iter` and `eta` into Module 8 (submitted: Listing 35 refitted Model 1, the stump with 10 trees at a rate of 1, by hand).
-:::
 
 # Module 8: Final Test and Benchmarks
 
@@ -1630,13 +1353,6 @@ auroc_fnl <- auroc(df_holz[, y_nm], y_prd_mgn_fnl)
 auroc_fnl
 ```
 
-::: {.callout-important title="Changed since submission"}
-- The setting is the choice of Module 7, read from `ada_bst` (submitted: Model 1, a stump with 10 trees at a learning rate of 1).
-- The ensemble is fitted on the six tuning projects, `df_noholz` (submitted: all of `df`).
-- HOLZ is scored once, with `auroc()` on the margin (submitted: "cannot evaluate immediately").
-- `rpart::rpart()` with `method = "class"`, the Gini rule and `model = TRUE`, as in the adatutor shortcut of Listing 25; `adaboost()` with `verbose = FALSE`.
-:::
-
 #### Listing 55
 
 Run the same final test with the adatutor package.
@@ -1654,12 +1370,6 @@ ada_holz <- logo_cv(
 all.equal(ada_holz$estimates[1, "holz", "auroc"], auroc_fnl)
 ```
 
-You can also do this with the adatutor package whoch provides a quick way to bootstrap the final test and VISUALIZE the results?
-
-tutplot with bootstrapped results here? remove code?
-
-**TODO**: Can we show the bootstrap manual code I removed above hereî
-
 #### Listing 56
 
 Bootstrap the final test on HOLZ with the adatutor package.
@@ -1669,10 +1379,6 @@ Bootstrap the final test on HOLZ with the adatutor package.
 set.seed(112)
 bootstrap(ada_holz, n_resample = 1000)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C4): the final test through `logo_cv()` with `holdout = "holz"`, checked against Listing 54 with `all.equal()`, and its interval from `bootstrap()`. `holdout` is new in the package.
-:::
 
 ## Benchmarks
 
@@ -1688,10 +1394,6 @@ print(benchmark$auroc, digits = 2, row.names = FALSE)
 # Each model's settings
 attr(benchmark, "settings")
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C1, R1.C3, R2.C3): `benchmark` is new in the package. It holds five models, each scored by LOGO-CV on the six tuning projects and once on HOLZ, under all 17 metrics of `assess()`. `data-raw/benchmark.R` builds it; the box below shows the tree's depth search.
-:::
 
 #### Listing 58
 
@@ -1784,10 +1486,6 @@ round(auroc_nst_diy, 2)
 do.call(rbind, wnrs_diy)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C11.a): the outer loop of nested LOGO-CV around the grid search of Listing 49 (submitted: none). The inner search is `tune_logo_cv()`, and its winner is the first row of `summary()` sorted by `lower`, the rule of Module 7. The winner is refitted with the pipeline of Listing 49 and scored through `logo_cv()` with `holdout`.
-:::
-
 #### Listing 60
 
 Run the same nested cross-validation with the adatutor package on four cores (about 5 minutes).
@@ -1816,10 +1514,6 @@ all.equal(
 )
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New listing: the nested search in one call, `tune_logo_cv(nested = TRUE)` with `metric = "auroc"` and `sort_by = "lower"`, checked against Listing 59 with `all.equal()`; `summary()` condenses its seven estimates. Nesting, with its `metric` and `sort_by`, and `cores` are new in the package.
-:::
-
 #### Listing 61
 
 Load the shipped nested search of the full grid (0 minutes).
@@ -1830,10 +1524,6 @@ data(nested)
 nested
 summary(nested, metric = "auroc")
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing: `nested` is new in the package. It holds the nested LOGO-CV of the 1,320 settings of `hypergrid` on all seven projects, each inner search by `lower`; `data-raw/nested.R` builds it.
-:::
 
 # Where to go next
 
@@ -1876,16 +1566,6 @@ summary(xgb_nst, metric = "auroc")
 ```
 
 ## Whole infrastructure 
-
-Move rsample here?
-Tidymodels and the book from julia silge.
-https://www.tmwr.org/
-https://www.manning.com/books/machine-learning-with-r-the-tidyverse-and-mlr
-
-Our goal is not to compete with these packages, nor to replace one of them. Our goal is to teach the mechanics and once graduated to fold in one piece at the time to be able to focus on the next part of the workflow without carrying the loops around. 
-
-Note: I dont think none of the references uses nested LOGO-CV?
-If so, than we can say "In addition the competences gained be used to gain confidence and implement once own workflow (nested cv) with any framework that fits the users problem at hand" 
 
 #### Listing 63
 
@@ -1934,18 +1614,6 @@ xgb_tune_tidy <- tune::tune_grid(
 # AUROC per setting and project
 tune::collect_metrics(xgb_tune_tidy, summarize = FALSE)
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing (R1.C3): the grid search by project in tidymodels, with `boost_tree()`, `group_vfold_cv()` and `tune_grid()` (submitted: none).
-- `parsnip::`, `tune::`, `workflows::`, `rsample::` and `yardstick::` calls with an install line, so no package is attached and broom does not mask `bootstrap()`.
-:::
-
-Why AdaBoost, then? No algorithm wins on every problem [@wolpert1997]. With the small samples and noisy predictors of psychology, simpler models often match more flexible ones [@speck2026]. The aim of this tutorial was to learn one algorithm from the inside, on a real and hard problem, not to win a benchmark. AdaBoost serves that aim. It is simple enough to build by hand, and it holds its own against the alternatives.
-
-XGBoost is the next place to go. It boosts trees by gradient steps, as the Conclusion explains, and it adds two regularizers that AdaBoost lacks. `min_child_weight` blocks a split that would leave a leaf with too little data. `lambda` shrinks the leaf values toward zero, an L2 penalty. On the six tuning projects, in the search behind `benchmark` (`data-raw/benchmark.R`), XGBoost has the higher floor, the score on the hardest projects. By the highest `lower`, the best of its 180 settings beats the best of AdaBoost's 1,320 (0.71 against 0.67). By the best worst project, its grid beats AdaBoost's as well (0.71 against 0.68). The first regularizer seems to matter: the ten XGBoost settings with the highest `lower`, and the ten with the best worst project, all set `min_child_weight` to 5. The second shows no clear pattern: at `lambda` 1 and at 10, the best `lower` and the best worst project differ by less than 0.01. The higher floor, not the score on HOLZ, is the reason to move on. The same search runs in [tidymodels](https://www.tidymodels.org). The comparison is not fully even, though: XGBoost was tuned over five hyperparameters, AdaBoost over three.
-
-Note: Min child weight in xgb can be emulated with minbucket (round(minsplit / 3) about 7)
-minsplit: minimum number of observations that must exist in a parent node before `rpart` we attempt a split
 
 # Conclusion
 
@@ -2073,10 +1741,6 @@ identical(predict_tree(tree_crft, trn[, x_nms]), y_rtr_rpart)
 identical(predict_tree(tree_crft, tst[, x_nms]), y_prd_rpart)
 ```
 
-::: {.callout-important title="Changed since submission"}
-- New appendix with a new listing, `tree-craft`: a tree grown by four functions (`measure_impurity()`, `find_split()`, `grow_tree()`, `predict_tree()`) and checked against `rpart()`, against the first stump `h1` (Listing 20) and against round 2 of Listing 25. The letter names it, since `latexdiff` cannot mark code.
-:::
-
 # Appendix C: The AUROC by Hand
 
 #### Listing 65
@@ -2112,10 +1776,6 @@ all.equal(auroc_crft, auroc(y_tst, y_prd_mgn))
 all.equal(auroc_cls_crft, (sns + spc) / 2)
 all.equal(auroc_cls_crft, auroc(y_tst, y_prd_cls))
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New appendix: the AUROC by hand (`auroc-craft`), checked against `auroc()` and the balanced accuracy of Listing 37. The letter names the listing, since `latexdiff` cannot mark code.
-:::
 
 # Appendix D: The Grid Search by Hand
 
@@ -2341,7 +2001,3 @@ all.equal(auroc_nst_crft, auroc_nst_diy)
 # Verification: seven winners
 identical(do.call(rbind, wnrs_crft), do.call(rbind, wnrs_diy))
 ```
-
-::: {.callout-important title="Changed since submission"}
-- New listing, in Appendix E: the nested search of Listing 59 with every step by hand, `lower` included, checked against Listing 59 with `all.equal()` and `identical()`.
-:::

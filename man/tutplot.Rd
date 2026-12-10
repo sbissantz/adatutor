@@ -18,7 +18,7 @@ tutplot_cstump(
   labels = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
-  height = 2,
+  height = 1.6,
   pointsize = tutplot_opts$pointsize
 )
 
@@ -61,7 +61,7 @@ tutplot_weightupdate(
   d1 = NULL,
   d2 = NULL,
   n = 25,
-  scaling = 2,
+  scaling = 1.5,
   ylim = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],

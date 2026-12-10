@@ -540,7 +540,7 @@ test_that("Figure 7 names its six factors and 1 on the y-axis, with no grid", {
   }
 })
 
-test_that("Figure 7's tick labels are smaller, but not below Figure 3's", {
+test_that("Figure 7's tick labels are the size of Figure 3's", {
   # the y-axis call that sets its own label size; the boundary figure's has
   # no positions, so find_y_axes() would miss it
   axis_cex <- function(out) {
@@ -564,8 +564,8 @@ test_that("Figure 7's tick labels are smaller, but not below Figure 3's", {
     eval(formals(tutplot_updatefactor)$pointsize),
     eval(formals(tutplot_boundary)$pointsize)
   )
-  expect_lt(factor_cex, tutplot_opts$cex_axis)
-  expect_gte(factor_cex, boundary_cex)
+  expect_identical(factor_cex, tutplot_opts$cex_axis)
+  expect_identical(boundary_cex, tutplot_opts$cex_axis)
 })
 
 test_that("Figure 7 falls back to ordinary ticks and the grid", {
@@ -1336,9 +1336,12 @@ test_that("the default mark gives way to `from`, an asked-for one does not", {
 })
 
 test_that("tutplot_opts holds the numbers its documentation states", {
-  expect_equal(round(unname(tutplot_opts$col), 2), c(4.30, 3.06))
-  expect_equal(round(unname(tutplot_opts$full), 2), c(5.55, 3.95))
+  expect_equal(unname(tutplot_opts$col), c(3.345, 2.8))
+  expect_equal(unname(tutplot_opts$full), c(6.94, 4.94))
   expect_identical(tutplot_opts$pointsize, 9)
+  # the smallest text: the pdf device rounds a text size to whole points
+  small <- c(tutplot_opts$cex_axis, tutplot_opts$cex_note)
+  expect_identical(round(small * tutplot_opts$pointsize), c(8, 8))
   expect_identical(tutplot_opts$viridis_end, 0.85)
   # the margins differ in the third element only: room for a legend on top
   expect_identical(
@@ -1377,7 +1380,7 @@ test_that("tutplot_opts is a reference, not a switch", {
 
   # the shadowed copy changed nothing
   expect_identical(size(g), size(f))
-  expect_match(size(f), "^309 x 220")
+  expect_match(size(f), "^240 x 201")
 
   # passing the value is what works
   h <- tempfile(fileext = ".pdf")

@@ -135,7 +135,7 @@ tutplot_cstump <- function(
   labels = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
-  height = 2,
+  height = 1.6,
   pointsize = tutplot_opts$pointsize
 ) {
   if (!inherits(fit, "rpart")) {
@@ -175,12 +175,14 @@ tutplot_cstump <- function(
     yes.text = "Yes",
     no.text = "No",
     nn.font = 1,
+    # tags at 8 pt; rpart.plot() would draw them at 0.8 of the split label, 7 pt
+    nn.cex = tutplot_opts$cex_note,
     # with text at full size, rpart.plot() shrinks a stump to the middle
     xcompact = FALSE,
     ycompact = FALSE,
     mar = c(0.5, 0, 0.5, 0),
-    # corners widen as the plot flattens: 1.25 keeps the width they had at the
-    # column height. `roundint` is named, or R would take `round` for it
+    # corners widen as the plot flattens: 1.25 at 1.6 inches keeps the default
+    # shape. `roundint` is named, or R would take `round` for it
     roundint = TRUE,
     round = 1.25
   )
@@ -328,9 +330,7 @@ tutplot_updatefactor <- function(
   # chi is +1 where the learner was right, -1 where wrong
   rescale_weight <- function(alpha, chi) exp(-alpha * chi)
 
-  # a step under the family's 0.9, so the three lower factors fit, and no
-  # smaller than tutplot_boundary()'s tick labels, 0.85
-  cex_ticks <- 0.85
+  cex_ticks <- tutplot_opts$cex_axis
   # every factor drawn, named; more than three curves would crowd the axis
   ticks <- NULL
   if (length(alpha) <= 3L) {
@@ -399,7 +399,7 @@ tutplot_updatefactor <- function(
   # after a label but 0.7 (`x.intersp`) before it; 0.4 more evens the two
   draw_legend(
     legend_labels,
-    cex = 1,
+    cex = tutplot_opts$cex_note,
     col = colors,
     lty = lty,
     lwd = lwd,
@@ -603,7 +603,7 @@ tutplot_modelweight <- function(
       eta,
       \(rate) bquote(eta * " = " * .(format(rate)))
     )),
-    cex = 0.9,
+    cex = tutplot_opts$cex_note,
     col = colors,
     lty = lty,
     lwd = lwd
@@ -680,7 +680,7 @@ tutplot_weightupdate <- function(
   d1 = NULL,
   d2 = NULL,
   n = 25,
-  scaling = 2,
+  scaling = 1.5,
   ylim = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
@@ -768,6 +768,8 @@ tutplot_weightupdate <- function(
   graphics::par(mar = graphics::par("mar") + c(0, shift, 0, 0))
 
   # scale by area, not diameter: sqrt keeps a doubled weight at double the ink
+  # the default `scaling` sizes the bubbles for the column width, where 2 made
+  # neighbors overlap
   size_bubble <- function(weights) sqrt(weights / mean(d1)) * scaling
 
   plot(
@@ -814,7 +816,7 @@ tutplot_weightupdate <- function(
   # the boundary figure's key: the second class first, ringed like the dots
   draw_legend(
     rev(labels),
-    cex = 0.9,
+    cex = tutplot_opts$cex_note,
     pt.bg = rev(palette),
     col = ring,
     pch = 21,
@@ -1159,7 +1161,8 @@ tutplot_logoscheme <- function(
   # drop a label whose band is too thin, so the smallest project still fits
   fits <- function(i) (tops[i] - bottoms[i]) > 0.055
 
-  graphics::mtext("Dataset", side = 2, line = 0.7, cex = 0.72, col = "grey25")
+  # an axis title, so the size of the other figures' axis titles
+  graphics::mtext("Dataset", side = 2, line = 0.7, col = "grey25")
   # each project in its full color and ink, as its test box draws it
   for (i in seq_len(n_projects)) {
     draw_roundrect(
@@ -1174,7 +1177,7 @@ tutplot_logoscheme <- function(
         -0.07,
         (bottoms[i] + tops[i]) / 2,
         labels[i],
-        cex = 0.7,
+        cex = tutplot_opts$cex_note,
         col = choose_ink(colors[i])
       )
     }
@@ -1183,7 +1186,7 @@ tutplot_logoscheme <- function(
     seq_len(n_projects),
     1.05,
     sprintf("Iteration %d", seq_len(n_projects)),
-    cex = 0.7,
+    cex = tutplot_opts$cex_note,
     col = "grey25"
   )
 
@@ -1208,7 +1211,7 @@ tutplot_logoscheme <- function(
           (bottoms[i] + tops[i]) / 2,
           if (held_out) "Test" else "Training",
           col = if (held_out) choose_ink(colors[i]) else "grey30",
-          cex = 0.66
+          cex = tutplot_opts$cex_note
         )
       }
     }
@@ -1224,7 +1227,7 @@ tutplot_logoscheme <- function(
       -gap_y - 0.07,
       sprintf("Performance\n%s", labels[j]),
       col = choose_ink(colors[j]),
-      cex = 0.62
+      cex = tutplot_opts$cex_note
     )
   }
   invisible(list(n = sizes, k = n_projects, levels = levels, heights = heights))

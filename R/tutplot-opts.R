@@ -4,28 +4,37 @@
 #' with. Changing a copy of this list has no effect. To change a figure's size
 #' or text size, pass `width`, `height` or `pointsize` together with `file`.
 #'
-#' @format A list of nine settings:
-#' * `col`, `full`: Figure sizes in inches, 4.30 by 3.06 and 5.55 by 3.95.
-#'   `full` is the default size of [tutplot_logoscheme()] and
-#'   [tutplot_boundary()], `col` of the other figures. [tutplot_cstump()]
-#'   takes the `col` width but is 2 inches tall.
-#' * `pointsize`: 9.
+#' @format A list of ten settings:
+#' * `col`, `full`: Figure sizes in inches, 3.345 by 2.8 and 6.94 by 4.94.
+#'   The widths are the manuscript's column and text widths, so a figure
+#'   prints at the size it is drawn. `full` is the default size of
+#'   [tutplot_logoscheme()] and [tutplot_boundary()], `col` of the other
+#'   figures. [tutplot_cstump()] takes the `col` width but is 1.6 inches tall.
+#' * `pointsize`: 9. Axis titles and the text of a tree's nodes print at this
+#'   size.
 #' * `mar_plain`, `mar_legend`: Margins. The legend version has more room on
 #'   top.
-#' * `mgp`, `tcl`, `cex_axis`: Axis placement, tick length and label size.
+#' * `mgp`, `tcl`: Axis placement and tick length.
+#' * `cex_axis`, `cex_note`: Text sizes relative to `pointsize`, 0.9 each:
+#'   `cex_axis` for tick labels, `cex_note` for legends, keys and labels
+#'   inside a figure. A PDF draws text in whole points, so both print at 8 pt.
 #' * `viridis_end`: 0.85, which stops the viridis palette before its yellow.
 #'
 #' @family tutorial plots
 #' @export
 tutplot_opts <- list(
-  col = c(width = 3.44 * 1.25, height = 2.45 * 1.25),
-  full = c(width = 6.94 * 0.8, height = 4.94 * 0.8),
+  # the manuscript's column and text widths: pdf() rounds the page down, so 8 pt
+  # prints at 8 pt or more. Under 2.75 in, the update-factor figure loses 0.61
+  col = c(width = 3.345, height = 2.8),
+  full = c(width = 6.94, height = 4.94),
   pointsize = 9,
   mar_plain = c(2.9, 2.9, 1.9, 0.6),
   mar_legend = c(2.9, 2.9, 3.0, 0.6),
   mgp = c(1.7, 0.45, 0),
   tcl = -0.25,
+  # pdf() rounds text to whole points: 0.9 of 9 pt draws at 8 pt
   cex_axis = 0.9,
+  cex_note = 0.9,
   viridis_end = 0.85
 )
 
