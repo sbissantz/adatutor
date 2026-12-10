@@ -882,7 +882,7 @@ Numbers to regenerate in Module 3's prose: 107 → 141 (three times in the Initi
 - Runtime: about 3 seconds, not "about a minute" (caption).
 :::
 
-#### Listing 26: The Package Solution
+#### Listing 26: An `adatutor` Shortcut
 
 Fit the same ensemble with the adatutor package.
 
@@ -910,7 +910,7 @@ Both fits carry the same model weights, round by round. From here on, we therefo
 :::
 
 ::: {.callout-note title="Add to tutorial"}
-Repeat the handoff sentence after each later `identical()` check, with its listing: "The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing N." The places: Module 4 (`gauge()`, the importance loop), Module 5 (retrodictions, Listing 30; the margin; predictions, Listing 33), Module 6 (`logo_cv()`, the LOGO-CV loop), Module 7 (`hypergrid`, the grid loop) and Module 9 (`tune_logo_cv()` with `nested = TRUE`, the nested loop). Not after `auroc()`, which Appendix C builds by hand, or `assess()`, which has no by-hand counterpart. A reader who stays fully by hand pastes Listing 25 into the loops of Modules 6 and 7.
+Repeat the handoff sentence after each later `identical()` check, with its listing: "The two match, so we continue with the shortcut: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing N." The places: Module 4 (`gauge()`, the importance loop), Module 5 (retrodictions, Listing 30; the margin; predictions, Listing 33), Module 6 (`logo_cv()`, the LOGO-CV loop), Module 7 (`hypergrid`, the grid loop) and Module 9 (`tune_logo_cv()` with `nested = TRUE`, the nested loop). Not after `auroc()`, which Appendix C builds by hand, or `assess()`, which has no by-hand counterpart. A reader who stays fully by hand pastes Listing 25 into the loops of Modules 6 and 7.
 :::
 
 <!-- check the module numbers after the module split -->
@@ -975,9 +975,9 @@ Footnote, at `ada_fit[[t]]$alpha`: The listings use `$` because most readers kno
 - New listing (R1.C6). It loops over `ada_fit`, the fit the handoff after Listing 25 switched to.
 :::
 
-#### Listing 28: The Package Solution
+#### Listing 28: An `adatutor` Shortcut
 
-Compute the same importance with the adatutor package.
+Compute and visualize the same importance with the adatutor package.
 
 ```{r importance-pkg}
 # Relative importance from the package
@@ -992,7 +992,7 @@ identical(sort(imp_diy, decreasing = TRUE), imp_vec)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-`gauge()` computes the same measure for the whole ensemble and returns a data frame with one row per predictor, most important first. The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with the listing above. `gauge()` also handles deeper trees (see the box below), and its `plot()` method draws the result as a lollipop chart (Figure 9).
+`gauge()` computes the same measure for the whole ensemble and returns a data frame with one row per predictor, most important first. The two match, so we continue with the shortcut: it keeps the listings short and saves typing. Readers who prefer their own code can continue with the listing above. `gauge()` also handles deeper trees (see the box below), and its `plot()` method draws the result as a lollipop chart (Figure 9).
 
 The numbers are relative: they show how the ensemble divided its weight, not what a predictor is worth on its own. They carry no sign, so they do not say whether a high p value helps or hurts a replication. Correlated predictors share their weight, and the ranking changes with the hyperparameters and the training data.
 :::
@@ -1019,7 +1019,7 @@ tutplot_importance(
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- New figure (R1.C6), drawn by `tutplot_importance()` on the result of `gauge()`. The `plot()` call of the package listing draws the same chart, with the variable names as typed and the axis title in sentence case.
+- New figure (R1.C6), drawn by `tutplot_importance()` on the result of `gauge()`. The `plot()` call of the shortcut draws the same chart, with the variable names as typed and the axis title in sentence case.
 :::
 
 ::: {.callout-note title="Add to tutorial (box)"}
@@ -1068,7 +1068,7 @@ For a stump, `gain` holds one number, so `gain / sum(gain)` is 1 and the whole m
 # Module 5: Retrodictions and Predictions
 
 ::: {.callout-note title="Check in tutorial"}
-Module 5 is carved from the submitted Module 3. It opens with the "Result" paragraph (Eq. ensemble) and takes the boundary figure float, which sits just before that paragraph, with it; the "Epilogue" paragraph and the algorithm box close Module 3 after the package handoff. Eq. ensemble and Eq. ensemble2: $a_t$ → $\alpha_t$ (they move with the prose). The evaluation goes to Module 6, as the findings proposed: Listings 35 and 36, "A First Look at Performance", the overfitting paragraph with its footnote, and the second paragraph of "A Second Look". The first paragraph of "A Second Look" (the move from the training to the test phase) stays here and introduces Listing 33. Figure 9 becomes Figure 10 everywhere, and the two package listings are numbered at port.
+Module 5 is carved from the submitted Module 3. It opens with the "Result" paragraph (Eq. ensemble) and takes the boundary figure float, which sits just before that paragraph, with it; the "Epilogue" paragraph and the algorithm box close Module 3 after the package handoff. Eq. ensemble and Eq. ensemble2: $a_t$ → $\alpha_t$ (they move with the prose). The evaluation goes to Module 6, as the findings proposed: Listings 35 and 36, "A First Look at Performance", the overfitting paragraph with its footnote, and the second paragraph of "A Second Look". The first paragraph of "A Second Look" (the move from the training to the test phase) stays here and introduces Listing 33. The submitted Figure 9 becomes Figure 10 everywhere, and the two shortcuts are numbered at port.
 
 - Listing 30 walk-through: `fit` → `ada_fit`; `fit$t1$h` and `fit$t2$a` → `ada_fit$t1$h` and `ada_fit$t2$alpha`; "T = 1000" → `n_tree`; "(see Listing lst:loop)" → Listing 25; the line references (Lines 2 and 4, Line 6, Line 10) recomputed from the final listing.
 - Listing 31 prose: "replace Line 10" → the matrix product and the sign; the loop now verifies itself.
@@ -1133,7 +1133,7 @@ identical(y_rtr_loop, y_rtr_cls_diy)
 Equation `Eq:ensemble` takes the sign of a weighted sum. That sum has a name, the *margin*. The package's `predict()` returns either: `type = "class"` applies `sign()`, as Listing 30 does, and keeps only the direction of the vote; `type = "margin"` returns the sum itself, with its size, that is, how far the vote is from the tie at zero.
 :::
 
-#### Listing 32: The Package Solution
+#### Listing 32: An `adatutor` Shortcut
 
 Generate the same retrodictions with the adatutor package, as class labels and as margins.
 
@@ -1150,7 +1150,7 @@ identical(y_rtr_mgn_diy, y_rtr_mgn)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-Both match, the class labels and the margins, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 30. Note the message both calls printed. `predict()` noticed that the data it scored are the data the ensemble was trained on, and says so: the outputs are retrodictions, not predictions. Keep the margin in mind for Module 6: a class label can only be right or wrong, while the margin carries the ranking that performance metrics like the area under the receiver operating characteristic (ROC) curve need.
+Both match, the class labels and the margins, so we continue with the shortcut: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 30. Note the message both calls printed. `predict()` noticed that the data it scored are the data the ensemble was trained on, and says so: the outputs are retrodictions, not predictions. Keep the margin in mind for Module 6: a class label can only be right or wrong, while the margin carries the ranking that performance metrics like the area under the receiver operating characteristic (ROC) curve need.
 :::
 
 ::: {.callout-important title="Changed since submission"}
@@ -1215,7 +1215,7 @@ y_prd_cls_diy <- sign(y_prd_mgn_diy)
 - Mirrors Listing 30 line for line, with `tst` as the data source: `y_nm` and `x_nms` (was `outnme`, `prednms`); `h_fit`, `alp_fit` (was `h`, `a`); `y_prd_cstp` and `y_prd_1m1` (was `ypred_stumps`, overwritten by the recode); `y_prd_mgn_diy` and `y_prd_cls_diy` (was `ypred_ada`, a 1-by-m matrix).
 :::
 
-#### Listing 34: The Package Solution
+#### Listing 34: An `adatutor` Shortcut
 
 Generate the same predictions with the adatutor package, as class labels and as margins.
 
@@ -1275,7 +1275,7 @@ table(y_trn, y_rtr_cls)
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- `y_rtr_cls` from the package listing (was `yretro_ada`); the comment on the same line.
+- `y_rtr_cls` from the shortcut (was `yretro_ada`); the comment on the same line.
 :::
 
 #### Listing 36
@@ -1288,7 +1288,7 @@ table(y_tst, y_prd_cls)
 ```
 
 ::: {.callout-important title="Changed since submission"}
-- `y_prd_cls` from the package listing (was `ypred_ada`); the comment on the same line.
+- `y_prd_cls` from the shortcut (was `ypred_ada`); the comment on the same line.
 :::
 
 ## Performance Metrics
@@ -1296,7 +1296,7 @@ table(y_tst, y_prd_cls)
 ::: {.callout-note title="Add to tutorial"}
 After predicting the test set, we can evaluate the ensemble by comparing its predictions with the observed outcomes. The confusion matrix of Listing 36 is the starting point. A first metric is *accuracy*, the share of correct predictions: the sum of the main diagonal divided by the sum of all entries. Accuracy needs a baseline, however. The *base rate* of the test set, the share of its study effects that replicated, is 0.48, so a model that always predicts failure is right 52% of the time without having learned anything. Remember also that the dataset is imbalanced: more study effects failed than replicated, and accuracy hides which class the errors fall on. *Balanced accuracy* corrects for this. It is the mean of *sensitivity*, the share of successes the ensemble predicts as successes, and *specificity*, the share of failures it predicts as failures [see @pargent2023, who warn that the error rate alone says little under imbalance].
 
-These metrics read the class labels, so they judge one decision: the sign of the vote. The margin of Module 5 carries more, namely how far each study effect sits from the tie, and with it a ranking of the study effects. Two metrics read that ranking. The *area under the receiver operating characteristic curve* (AUROC, often just AUC) is the chance that a randomly drawn success scores higher than a randomly drawn failure [@bradley1997]. A random ranking scores 0.5, a perfect one 1, and the base rate plays no part. The *area under the precision-recall curve* (AUPRC) asks how pure the top of the ranking is at every cutoff. Here the base rate does play a part: a random ranking scores about the base rate, not 0.5. A third view is a budget. When only a few replications can be run, what matters is the *precision among the top k*, the share of successes among the k study effects with the highest margins. Listing 37 computes the metrics on the class labels and the AUROC, our focus from here on; `assess()` in the package solution reports the AUPRC and the precision among the top k as well. The AUROC needs the margin. Class labels have only two values, so the ROC curve collapses to a single point, and the AUROC quietly becomes the balanced accuracy. Listing 37 shows it.
+These metrics read the class labels, so they judge one decision: the sign of the vote. The margin of Module 5 carries more, namely how far each study effect sits from the tie, and with it a ranking of the study effects. Two metrics read that ranking. The *area under the receiver operating characteristic curve* (AUROC, often just AUC) is the chance that a randomly drawn success scores higher than a randomly drawn failure [@bradley1997]. A random ranking scores 0.5, a perfect one 1, and the base rate plays no part. The *area under the precision-recall curve* (AUPRC) asks how pure the top of the ranking is at every cutoff. Here the base rate does play a part: a random ranking scores about the base rate, not 0.5. A third view is a budget. When only a few replications can be run, what matters is the *precision among the top k*, the share of successes among the k study effects with the highest margins. Listing 37 computes the metrics on the class labels and the AUROC, our focus from here on; `assess()` in the adatutor shortcut reports the AUPRC and the precision among the top k as well. The AUROC needs the margin. Class labels have only two values, so the ROC curve collapses to a single point, and the AUROC quietly becomes the balanced accuracy. Listing 37 shows it.
 
 Appendix C computes the AUROC by hand, pair by pair.
 :::
@@ -1336,12 +1336,12 @@ With 1,000 stumps and a learning rate of 1, the ensemble predicts 19 of the 31 t
 :::
 
 ::: {.callout-important title="Changed since submission"}
-- The AUROC is scored on the margin, `y_prd_mgn`. The submitted listing fed class labels to `auc(roc())`, so its "AUC" of 0.685 was a balanced accuracy (findings §1); the PRROC package [@grau2015] replaces the AUC package, through the package function `auroc()`. New lines (R1.C5): the test set's base rate, sensitivity, specificity and balanced accuracy. The AUPRC and the precision at k are not computed by hand (author, 22 Nov: the focus is the AUROC); `assess()` in the package solution reports them. The confusion matrix takes `(y_tst, y_prd_cls)` as Listing 36 does (submitted: `table(ypred, y_test)`). The base rates per project move to Listing 39; their average is gone.
+- The AUROC is scored on the margin, `y_prd_mgn`. The submitted listing fed class labels to `auc(roc())`, so its "AUC" of 0.685 was a balanced accuracy (findings §1); the PRROC package [@grau2015] replaces the AUC package, through the package function `auroc()`. New lines (R1.C5): the test set's base rate, sensitivity, specificity and balanced accuracy. The AUPRC and the precision at k are not computed by hand (author, 22 Nov: the focus is the AUROC); `assess()` in the adatutor shortcut reports them. The confusion matrix takes `(y_tst, y_prd_cls)` as Listing 36 does (submitted: `table(ypred, y_test)`). The base rates per project move to Listing 39; their average is gone.
 - New line after the balanced accuracy: the AUROC on the class labels, which prints the balanced accuracy again (findings §1). Name it in the letter, since `latexdiff` cannot mark code.
-- "Two Wrapper Functions" and its Listing 30 are dropped: the package handoffs of Modules 3 and 5 replace them, and `adaboost()` and `predict()` replace `trainAda()` and `testAda()`.
+- "Two Wrapper Functions" and its submitted Listing 30 are dropped: the package handoffs of Modules 3 and 5 replace them, and `adaboost()` and `predict()` replace `trainAda()` and `testAda()`.
 :::
 
-#### Listing 38: The Package Solution
+#### Listing 38: An `adatutor` Shortcut
 
 Compute more performance metrics with the adatutor package.
 
@@ -1440,7 +1440,7 @@ sapply(scrs, \(s) mean(s$actual == "success"))
 - The HOLZ hold-out opens the listing (new: the submitted data had no HOLZ). The fold objects are `trn_cv` and `tst_cv`, so the split of Module 1 stays intact (submitted: `train`, `test`). `adaboost()` and `predict(type = "margin")` replace `trainAda()` and `testAda()`, `auroc()` replaces `auc(roc())`; the submitted loop scored class labels, so its "AUC" values were balanced accuracies (findings §1). The loop stores the held-out margins with the outcomes; the AUROC and the base rate per project are computed after it. `n_tree` and `eta` from Listing 25 instead of literal values; `verbose = FALSE`, and the progress line per project is a `cat()` (submitted: `message()`). The mean across projects is gone (R1.C4.a; Bengio & Grandvalet, 2004). Six tuning projects, with ML2 (submitted: five).
 :::
 
-#### Listing 40: The Package Solution
+#### Listing 40: An `adatutor` Shortcut
 
 Run the same cross-validation with the adatutor package (about half a minute).
 
@@ -1499,7 +1499,7 @@ quantile(auroc_boot, c(0.025, 0.975), na.rm = TRUE)
 - New listing (R1.C4.b).
 :::
 
-#### Listing 42: The Package Solution
+#### Listing 42: An `adatutor` Shortcut
 
 Bootstrap every held-out project with the adatutor package.
 
@@ -1538,17 +1538,18 @@ tutplot_logocv(ada_boot)
 - New figure (R1.C4.b), drawn by `tutplot_logocv()`.
 :::
 
-::: {.callout-note title="Add to tutorial (box, decide at port)"}
-**Why a project, not a study effect?** Could the folds be finer, with each study effect held out in turn? Within a project, that fails. Take EERP, 18 study effects, 11 of them successes. Hold out one, train on the other 17, score the held-out one, and repeat for all 18. The AUROC over these 18 scores is exactly 0: every success ranks below every failure. The reviewer metrics are weak predictors, so the ensemble mostly learns the class balance of its training data. Hold out a success, and the training data hold one success fewer, so the model leans toward failure and gives the held-out success a low margin. Hold out a failure, and the opposite happens. The margin encodes which class was removed, and the ranking comes out backwards. An intercept-only model does the same, so the fold design is at fault, not AdaBoost. Within ML1 and ML3 the AUROC is 0 as well; in RPP, with 90 study effects, within-project leave-one-out (0.64) and the held-out-project estimate (0.62) agree. A fold must hold enough study effects of both classes, and a project does.
+::: {.callout-note title="Add to tutorial (box, consider dropping)"}
+**Why a project, not a study effect?** Could the folds be finer, with each study effect held out in turn? Within a small project, that fails. Take EERP, 18 study effects, 11 of them successes. Hold out one, train on the other 17, score the held-out one, and repeat for all 18. The AUROC over these 18 scores is exactly 0: every success ranks below every failure. The cause is the size of the training data. By default, `rpart()` does not split a group of fewer than 20 study effects (`minsplit`). With 17, no stump splits, and the ensemble learns nothing but the class balance of its training data. Hold out a success, and the training data hold one success fewer, so the model leans toward failure and gives the held-out success a low margin. Hold out a failure, and the opposite happens. The margin encodes which class was removed, and the ranking comes out backwards. An intercept-only model does the same, so the fold design and the small sample are at fault, not AdaBoost. Within ML1 and ML3, with 13 and 10 study effects, the AUROC is 0 as well. In the three larger projects the stumps do split, and the results point three ways: 0.42 within SSRP, 0.60 within RPP, and 0.91 within ML2. Only in RPP, with 90 study effects, does within-project leave-one-out agree with the held-out-project estimate (0.63); for ML2, the two are 0.91 and 0.60. The two designs ask different questions. Leave-one-out within a project asks how well the model ranks the study effects of a project it has seen. A held-out project asks how well the model carries over to a new project, which is the question of this tutorial, and it holds enough study effects of both classes to answer it.
 
 | project | n | within-project leave-one-out | held-out project |
 |:--|--:|--:|--:|
-| EERP | 18 | 0.000 | 0.714 |
-| ML1 | 13 | 0.000 | 0.818 |
-| ML3 | 10 | 0.000 | 0.619 |
-| RPP | 90 | 0.635 | 0.620 |
-| SSRP | 21 | 0.417 | 0.676 |
-Measured at 10 stumps and a learning rate of 1 on the five submitted projects (findings §2); recompute at the tutorial's setting if the box stays.
+| EERP | 18 | 0.00 | 0.88 |
+| ML1 | 13 | 0.00 | 0.91 |
+| ML2 | 24 | 0.91 | 0.60 |
+| ML3 | 10 | 0.00 | 0.48 |
+| RPP | 90 | 0.60 | 0.63 |
+| SSRP | 21 | 0.42 | 0.73 |
+Measured at the setting of Module 3 (1,000 stumps, a learning rate of 1) on the six tuning projects (10 Dec 2026). The held-out-project column is Listing 39; the within-project column is in no listing. Consider dropping the box: the paper is long, and the claim now needs the ML2 caveat.
 :::
 
 ## Beyond Projects as Groups
@@ -1654,15 +1655,15 @@ The two designs answer different questions. Random folds hold out study effects 
 - "A Fourth Look at Performance" is rewritten (box below). The winner of the 18-setting grid changed: submitted, Model 1 (a stump, 10 trees, learning rate 1) by the average "AUC", which was a balanced accuracy on five projects; now a stump with 1,000 rounds at a rate of 0.1 by `lower`, the mean minus the SD, on six projects. AR.R1.C1 says so, because the reviewer quotes the submitted winner.
 - "Finalizing an Ensemble" with Listing 54, and "A Fifth Look at Performance" (savant models, stacking, @boehmke2019) move to Module 8.
 - Exercise 4.2 is dropped: the random search is in the main text, and its runtime question is in the Random Search box. Exercise 3.3 goes with Module 6 or 7 at the exercises pass.
-- The Module 3 handoff box lists "Module 7 (`hypergrid`, the grid loop)" as a handoff place and says the by-hand reader pastes Listing 25 into the loops of Modules 6 and 7. With `logo_cv()` inside Listing 49, the Module 7 handoff sits after the package listing (`tune_logo_cv()`), and the by-hand versions are in Appendix D.
-- The letter names the code changes latexdiff cannot show: the inner loop of Listing 49 replaced by the pipeline into `logo_cv()`, the grid column `n_iter` (was `T`), the summary columns `mean`, `sd` and `lower`, the package listing with `tune_logo_cv()`, the by-hand listings of Appendix D, the random-search listing, and the `hypergrid` listing.
+- The Module 3 handoff box lists "Module 7 (`hypergrid`, the grid loop)" as a handoff place and says the by-hand reader pastes Listing 25 into the loops of Modules 6 and 7. With `logo_cv()` inside Listing 49, the Module 7 handoff sits after the shortcut (`tune_logo_cv()`), and the by-hand versions are in Appendix D.
+- The letter names the code changes latexdiff cannot show: the inner loop of Listing 49 replaced by the pipeline into `logo_cv()`, the grid column `n_iter` (was `T`), the summary columns `mean`, `sd` and `lower`, the shortcut with `tune_logo_cv()`, the by-hand listings of Appendix D, the random-search listing, and the `hypergrid` listing.
 - `hypergrid` is package data, covered by the install line of Module 1; it was built with one `tune_logo_cv()` call with `cores = 4` (about 22 minutes).
 - The by-hand versions of Listing 49 (Listings 25, 33, 37 and 39 pasted into the grid loop) go to Appendix D at the port (author, 19 Nov): the paper has no space for them in the module. The manuscript's existing appendix, "Additional Exercises", becomes Appendix A.
-- The Module 7 handoff sentence is in the package listing's box, in the template wording of the Module 3 box.
+- The Module 7 handoff sentence is in the shortcut's box, in the template wording of the Module 3 box.
 - Module 8's Listing 54 reads `ada_bst` (`depth`, `n_iter`, `eta`) from the `hypergrid` listing.
 - Bib keys the module cites: `bischl2023` (copied to the vignette bib from the manuscript bib) and `mease2008` (the box after the `hypergrid` listing); this box names `boehmke2019` for the moved "Fifth Look".
 - Run time of Listing 49: about 3 minutes on this machine, the same as submitted (2.5 minutes without the throwaway fit of the pipeline).
-- `cores = 4` in the package listings (author, 20 Nov: readers should not wait): the grid search and the random search here, the nested solution of Module 9 and the XGBoost box. Measured on four cores at a load of about 2: grid search 33 s, random search 20 s, XGBoost box 75 s. On one core: about 3 minutes, 78 s, 2.5 minutes. `logo_cv()` has no `cores` argument, and the final test has one fold.
+- `cores = 4` in the shortcuts (author, 20 Nov: readers should not wait): the grid search and the random search here, the nested solution of Module 9 and the XGBoost box. Measured on four cores at a load of about 2: grid search 33 s, random search 20 s, XGBoost box 75 s. On one core: about 3 minutes, 78 s, 2.5 minutes. `logo_cv()` has no `cores` argument, and the final test has one fold.
 :::
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1754,7 +1755,7 @@ Listing 49 wraps one loop around the cross-validation of Module 6. The loop visi
 - Run time: about 3 minutes on this machine, as submitted.
 :::
 
-#### Listing 50: The Package Solution
+#### Listing 50: An `adatutor` Shortcut
 
 Score the same grid with the adatutor package on four cores (about half a minute).
 
@@ -1774,7 +1775,7 @@ all.equal(unname(auroc_pkg), unname(auroc_prj))
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-`tune_logo_cv()` folds the loop of Listing 49 as well. It takes the ensemble of Module 3 as the recipe, the formula, the tree settings and the splitting rule, and a grid whose columns name the hyperparameters to vary: the row's depth goes to the tree, its rounds and learning rate to the boosting, and the rest comes from the recipe. It then runs the LOGO-CV of Listing 39 for every row and keeps the AUROC of every setting on every project in `estimates`, an array of setting by project by metric. `cores = 4` spreads the work over four cores, on every operating system, and the result is the same at any number of cores. The search took about half a minute, against about 3 minutes for the loop of Listing 49. The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 49.
+`tune_logo_cv()` folds the loop of Listing 49 as well. It takes the ensemble of Module 3 as the recipe, the formula, the tree settings and the splitting rule, and a grid whose columns name the hyperparameters to vary: the row's depth goes to the tree, its rounds and learning rate to the boosting, and the rest comes from the recipe. It then runs the LOGO-CV of Listing 39 for every row and keeps the AUROC of every setting on every project in `estimates`, an array of setting by project by metric. `cores = 4` spreads the work over four cores, on every operating system, and the result is the same at any number of cores. The search took about half a minute, against about 3 minutes for the loop of Listing 49. The two match, so we continue with the shortcut: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 49.
 :::
 
 ::: {.callout-important title="Changed since submission"}
@@ -1784,7 +1785,7 @@ all.equal(unname(auroc_pkg), unname(auroc_prj))
 ## Random Search
 
 ::: {.callout-note title="Add to tutorial"}
-A grid grows fast. Three depths, three round counts and two rates make 18 settings, and the grid of the next section has 1,320. A random search draws a sample of settings instead of visiting all of them. For a fixed budget of fits it often finds a setting as good as the grid's best, because a grid spends its budget evenly, including on hyperparameters that matter little. Listing 51 draws eight of the 18 settings. The listing after it scores them: readers can rerun the loop of Listing 49 on the drawn rows or hand them to `tune_logo_cv()`, which scores them as the package listing scored the full grid. The seed makes the draw reproducible. The run time is the budget: on four cores, the eight settings took roughly half as long as the full grid, which runs for about half a minute. The draw found the grid's second-best setting, the stump with 100 rounds at a rate of 0.1 (`lower` 0.64), and missed the best (0.66). On a grid this small, the random search is a demonstration. It becomes the tool of choice when a full grid would run for hours, and it combines with refinement: draw first, then refine the grid around the best draws.
+A grid grows fast. Three depths, three round counts and two rates make 18 settings, and the grid of the next section has 1,320. A random search draws a sample of settings instead of visiting all of them. For a fixed budget of fits it often finds a setting as good as the grid's best, because a grid spends its budget evenly, including on hyperparameters that matter little. Listing 51 draws eight of the 18 settings. The listing after it scores them: readers can rerun the loop of Listing 49 on the drawn rows or hand them to `tune_logo_cv()`, which scores them as the shortcut scored the full grid. The seed makes the draw reproducible. The run time is the budget: on four cores, the eight settings took roughly half as long as the full grid, which runs for about half a minute. The draw found the grid's second-best setting, the stump with 100 rounds at a rate of 0.1 (`lower` 0.64), and missed the best (0.66). On a grid this small, the random search is a demonstration. It becomes the tool of choice when a full grid would run for hours, and it combines with refinement: draw first, then refine the grid around the best draws.
 :::
 
 #### Listing 51
@@ -1830,7 +1831,7 @@ summary(ada_tune_rnd, metric = "auroc")
 ## A Larger Grid
 
 ::: {.callout-note title="Add to tutorial"}
-Listing 49 searched 18 settings in about 3 minutes. The package ships a much larger search as the dataset `hypergrid`: 1,320 settings, with depths 1 to 4, 15 learning rates from 0.0025 to 1, and 10 to 3,000 rounds, each scored by LOGO-CV on the same six tuning projects under all 17 metrics of `assess()`. It was built by the call of the package listing, `tune_logo_cv()` on the six tuning projects with `cores = 4`, in about 22 minutes, so the shipped grid is what that call gives. HOLZ took no part, so it stays untouched for the final test. `hypergrid` is a list with one table per metric. In each table a row is a setting and a column a project, followed by four columns that summarize the row across the projects: the mean, the SD, the minimum and the maximum. These four rank settings; they are not estimates of performance on a new project. Listing 53 loads the grid, shows the projects with their size and base rate, and ranks the settings by their AUROC with `summary()`, which adds `lower` as in Listing 49.
+Listing 49 searched 18 settings in about 3 minutes. The package ships a much larger search as the dataset `hypergrid`: 1,320 settings, with depths 1 to 4, 15 learning rates from 0.0025 to 1, and 10 to 3,000 rounds, each scored by LOGO-CV on the same six tuning projects under all 17 metrics of `assess()`. It was built by the call of the shortcut, `tune_logo_cv()` on the six tuning projects with `cores = 4`, in about 22 minutes, so the shipped grid is what that call gives. HOLZ took no part, so it stays untouched for the final test. `hypergrid` is a list with one table per metric. In each table a row is a setting and a column a project, followed by four columns that summarize the row across the projects: the mean, the SD, the minimum and the maximum. These four rank settings; they are not estimates of performance on a new project. Listing 53 loads the grid, shows the projects with their size and base rate, and ranks the settings by their AUROC with `summary()`, which adds `lower` as in Listing 49.
 :::
 
 #### Listing 53
@@ -1881,7 +1882,7 @@ The classic choice for AdaBoost is the stump. Tree depth is a hyperparameter, th
 - `data-raw/benchmark.R` holds the code behind `benchmark`. The box after the benchmark listing shows the tree's depth search. The XGBoost search sits in the box under "Where to go next", now as one nested call (Module 9) whose HOLZ fold repeats the benchmark's XGBoost score on HOLZ.
 - Bib keys this module cites: `holzmeister2024`, `nosek2022`, `breiman2001`, `liaw2002`, `chen2016`, `wolpert1997`, `speck2026`. `pargent2023` moves to Module 9 with "Selecting versus Evaluating".
 - The randomForest warning "partial argument match of 'along'" appears only under `options(warnPartialMatchArgs = TRUE)`.
-- Run times on this machine, measured with other jobs running (load about 3 on 8 cores): Listing 54 and its package solution 13 s together; the tree's depth search under 1 s. `data-raw/benchmark.R` runs in about a minute. The run times of Listing 59 and the XGBoost box are in Module 9's box.
+- Run times on this machine, measured with other jobs running (load about 3 on 8 cores): Listing 54 and its adatutor shortcut 13 s together; the tree's depth search under 1 s. `data-raw/benchmark.R` runs in about a minute. The run times of Listing 59 and the XGBoost box are in Module 9's box.
 :::
 
 ::: {.callout-note title="Add to tutorial"}
@@ -1928,10 +1929,10 @@ auroc_fnl
 - The setting is the choice of Module 7, read from `ada_bst` (submitted: Model 1, a stump with 10 trees at a learning rate of 1).
 - The ensemble is fitted on the six tuning projects, `df_noholz` (submitted: all of `df`).
 - HOLZ is scored once, with `auroc()` on the margin (submitted: "cannot evaluate immediately").
-- `rpart::rpart()` with `method = "class"`, the Gini rule and `model = TRUE`, as in the package solution of Listing 25; `adaboost()` with `verbose = FALSE`.
+- `rpart::rpart()` with `method = "class"`, the Gini rule and `model = TRUE`, as in the adatutor shortcut of Listing 25; `adaboost()` with `verbose = FALSE`.
 :::
 
-#### Listing 55: The Package Solution
+#### Listing 55: An `adatutor` Shortcut
 
 Run the same final test with the adatutor package.
 
@@ -1965,7 +1966,7 @@ bootstrap(ada_holz, n_resample = 1000)
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-`logo_cv()` runs the final test as well. With `holdout = "holz"`, it holds out HOLZ only: it trains the recipe of `ada_fnl` on the other six projects and scores HOLZ once. This is the call of Module 6 with a single held-out group. `all.equal()` compares its AUROC with that of Listing 54. The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 54.
+`logo_cv()` runs the final test as well. With `holdout = "holz"`, it holds out HOLZ only: it trains the recipe of `ada_fnl` on the other six projects and scores HOLZ once. This is the call of Module 6 with a single held-out group. `all.equal()` compares its AUROC with that of Listing 54. The two match, so we continue with the shortcut: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 54.
 
 `bootstrap()` resamples HOLZ's 26 study effects 1,000 times, as in Module 6. The final ensemble reaches an AUROC of 0.77 on HOLZ, with a 95% interval from 0.54 to 0.94. The interval is wide. Its lower end lies only a little above chance. One project of 26 study effects cannot say more.
 :::
@@ -2037,12 +2038,12 @@ Replication projects are scarce. Holding one back for a final test, as Module 8 
 ::: {.callout-note title="Check in tutorial"}
 - New module at the port (submitted: none). Module 8 ends with its Benchmarks part; "Selecting versus Evaluating" and "Nested LOGO-CV" belong here.
 - The letter answers R1.C11.a with this module, under both readings: the "nested-CV correction" may mean nested *data*, study effects within projects, which LOGO-CV itself answers (Module 6), or nested cross-validation, which this module runs.
-- The nested runs come after the final test, so HOLZ is one of the seven projects. In each run, HOLZ's inner search is that grid's search on the six tuning projects, so HOLZ is scored only with settings already scored on it: in `nested`, the setting of Module 7 (0.768, the final test); in Listing 59 and its package solution, the stump with 1,000 rounds at a rate of 0.1 (0.741, the old setting the letter discloses); in the XGBoost box, the benchmark's XGBoost setting (0.789).
+- The nested runs come after the final test, so HOLZ is one of the seven projects. In each run, HOLZ's inner search is that grid's search on the six tuning projects, so HOLZ is scored only with settings already scored on it: in `nested`, the setting of Module 7 (0.768, the final test); in Listing 59 and its adatutor shortcut, the stump with 1,000 rounds at a rate of 0.1 (0.741, the old setting the letter discloses); in the XGBoost box, the benchmark's XGBoost setting (0.789).
 - Package: `metric` and `sort_by` of `tune_logo_cv()` set the inner pick, with `sort_by = "lower"`, the rule of Module 7, as the default; the dataset `nested` is new; nesting works for XGBoost fits as well (the box under "Where to go next").
-- The letter names the code that latexdiff cannot mark: Listing 59, its package solution, the `nested` listing, the by-hand listing of Appendix E, and the nested call of the XGBoost box.
+- The letter names the code that latexdiff cannot mark: Listing 59, its adatutor shortcut, the `nested` listing, the by-hand listing of Appendix E, and the nested call of the XGBoost box.
 - Bib keys this module cites: `cawley2010` (new in the vignette bib) and `pargent2023` (moved from Module 8 with "Selecting versus Evaluating").
 - A figure of the nested scheme is parked.
-- Run times on this machine, measured with other jobs running, these runs among them (load 4 to 8 on 8 cores): Listing 59 15 minutes on one core; its package solution 6 minutes on four cores; the by-hand listing of Appendix E 24 minutes; the XGBoost box 2.5 minutes on one core, 75 s on four. `data-raw/nested.R` ran for 140 minutes on four cores.
+- Run times on this machine, measured with other jobs running, these runs among them (load 4 to 8 on 8 cores): Listing 59 15 minutes on one core; its adatutor shortcut 6 minutes on four cores; the by-hand listing of Appendix E 24 minutes; the XGBoost box 2.5 minutes on one core, 75 s on four. `data-raw/nested.R` ran for 140 minutes on four cores.
 - The long by-hand version of the nested search goes to Appendix E at the port (author, 19 Nov): the paper has no space for it in the module.
 - `cores` above 1 now also works on Windows, through a socket cluster (package change, 20 Nov); the Windows path gets its first real test from the Windows job of the GitHub check, which runs only on a pull request or on a push to `master`, not on pushes to `revision`. On Windows the workers are new R sessions, so a fit whose formula or call uses the reader's own functions stops with a message (author, 20 Nov: strict stop); every `cores` call of this script, the vignette and `data-raw/` ran on the simulated Windows path and matched one core. A tree fitted with bare `rpart()` after `library(rpart)` runs as well (22 Nov: the refit always calls `rpart::rpart()`). One case a reader of this script can meet on Windows: a plain tree with `parms = list(split = "gini")` stops while the script's own `gini()` function is defined in the session. A request above the computer's cores is lowered, with a message (author, 21 Nov).
 :::
@@ -2146,7 +2147,7 @@ Listing 59 wraps one more loop around the search of Listing 49. The outer loop t
 - New listing (R1.C11.a): the outer loop of nested LOGO-CV around the grid search of Listing 49 (submitted: none). The inner search is `tune_logo_cv()`, and its winner is the first row of `summary()` sorted by `lower`, the rule of Module 7. The winner is refitted with the pipeline of Listing 49 and scored through `logo_cv()` with `holdout`.
 :::
 
-#### Listing 60: The Package Solution
+#### Listing 60: An `adatutor` Shortcut
 
 Run the same nested cross-validation with the adatutor package on four cores (about 5 minutes).
 
@@ -2175,7 +2176,7 @@ all.equal(
 ```
 
 ::: {.callout-note title="Add to tutorial"}
-`tune_logo_cv()` with `nested = TRUE` does what Listing 59 does in one call: for each project, a grid search on the other six, the winner by `sort_by = "lower"` on `metric = "auroc"`, and one score on the held-out project. Its printout names this rule in the header, lists each held-out project with the setting its search chose and its estimate, and counts the distinct settings the inner searches chose. With `cores = 4`, it spreads the work over four cores and took about 5 minutes, against about 15 minutes for Listing 59. Readers who do not want to wait for Listing 59 can run this call instead. The two match, so we continue with the package function: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 59.
+`tune_logo_cv()` with `nested = TRUE` does what Listing 59 does in one call: for each project, a grid search on the other six, the winner by `sort_by = "lower"` on `metric = "auroc"`, and one score on the held-out project. Its printout names this rule in the header, lists each held-out project with the setting its search chose and its estimate, and counts the distinct settings the inner searches chose. With `cores = 4`, it spreads the work over four cores and took about 5 minutes, against about 15 minutes for Listing 59. Readers who do not want to wait for Listing 59 can run this call instead. The two match, so we continue with the shortcut: it keeps the listings short and saves typing. Readers who prefer their own code can continue with Listing 59.
 
 `summary()` condenses the seven estimates into the statistics of Module 7: a mean of 0.76, an SD of 0.13, and a `lower` of 0.63.
 :::
@@ -2211,7 +2212,7 @@ The package ships the nested search of the full grid of `hypergrid`, 1,320 setti
 
 The cross-validation part goes pretty far, but the finess of the algorithm is limited. But nothing holds more advanced reader to explore the workflow in a diy fashion or use, xgb with our package.
 
-**XGBoost by the same workflow.** XGBoost has `logo_cv()` and `tune_logo_cv()` methods as well, nesting included, so this box runs the nested search of Module 9 on a grid of XGBoost's own. The grid crosses depths 1, 2 and 4, learning rates 0.1, 0.05 and 0.01, `min_child_weight` 1 and 5, `lambda` 1 and 10, and 50, 100, 200, 500 and 1,000 rounds. That makes 180 settings. The fit from `xgboost::xgboost()` is the recipe. It keeps no formula, so `outcome` names the outcome column. As for AdaBoost, the settings that differ only in their rounds share one fit per fold, and the shorter fits are read off it. XGBoost has a rule of its own, not the highest `lower` of Module 7: the best worst project, with ties broken by `lower`. `sort_by = c("min", "lower")` hands this rule to every inner search. The nested call holds out each of the seven projects in turn, searches the grid on the other six, refits the pick on them, and scores the held-out project once. The HOLZ fold searches the six tuning projects, as the benchmark did. It picks depth 4, 200 rounds, a learning rate of 0.05, `min_child_weight` 5 and `lambda` 10, and its AUROC on HOLZ, 0.79, is the benchmark's XGBoost score on HOLZ. The seven searches picked seven different settings. The seven estimates run from 0.70 on RPP to 0.86 on ML1, and `summary()` gives a mean of 0.78, an SD of 0.06 and a `lower` of 0.73. AdaBoost's nested search of the full grid, the dataset `nested` of Module 9, gives a mean of 0.76, an SD of 0.12 and a `lower` of 0.64. So XGBoost's procedure scores a little higher on average and varies less across projects. The two searches differ in grid and rule, and seven projects cannot make these differences firm. The box needs the xgboost package. It runs on four cores (about a minute).
+**XGBoost by the same workflow.** XGBoost has `logo_cv()` and `tune_logo_cv()` methods as well, nesting included, so this box runs the nested search of Module 9 on a grid of XGBoost's own. The grid crosses depths 1, 2 and 4, learning rates 0.1, 0.05 and 0.01, `min_child_weight` 1 and 5, `lambda` 1 and 10, and 50, 100, 200, 500 and 1,000 rounds. That makes 180 settings. The fit from `xgboost::xgboost()` is the recipe. It keeps no formula, so `outcome` names the outcome column. As for AdaBoost, the settings that differ only in their rounds share one fit per fold, and the shorter fits are read off it. XGBoost has a rule of its own, not the highest `lower` of Module 7: the best worst project, with ties broken by `lower`. `sort_by = c("min", "lower")` hands this rule to every inner search. The nested call holds out each of the seven projects in turn, searches the grid on the other six, refits the pick on them, and scores the held-out project once. The HOLZ fold searches the six tuning projects, as the benchmark did. It picks depth 4, 200 rounds, a learning rate of 0.05, `min_child_weight` 5 and `lambda` 10, and its AUROC on HOLZ, 0.79, is the benchmark's XGBoost score on HOLZ. The seven searches picked seven different settings. The seven estimates run from 0.70 on RPP to 0.86 on ML1, and `summary()` gives a mean of 0.782, an SD of 0.055 and a `lower` of 0.727. AdaBoost's nested search of the full grid, the dataset `nested` of Module 9, gives a mean of 0.756, an SD of 0.118 and a `lower` of 0.638. So XGBoost's procedure scores a little higher on average and varies less across projects. The two searches differ in grid and rule, and seven projects cannot make these differences firm. The box needs the xgboost package. It runs on four cores (about a minute).
 
 #### Listing 62
 
@@ -2338,7 +2339,7 @@ One step has no ready-made function. The framework builds nested folds, but its 
 
 Why AdaBoost, then? No algorithm wins on every problem [@wolpert1997]. With the small samples and noisy predictors of psychology, simpler models often match more flexible ones [@speck2026]. The aim of this tutorial was to learn one algorithm from the inside, on a real and hard problem, not to win a benchmark. AdaBoost serves that aim. It is simple enough to build by hand, and it holds its own against the alternatives.
 
-XGBoost is the next place to go. It boosts trees by gradient steps, as the Conclusion explains, and it adds two regularizers that AdaBoost lacks. `min_child_weight` blocks a split that would leave a leaf with too little data. `lambda` shrinks the leaf values toward zero, an L2 penalty. On the six tuning projects, in the search behind `benchmark` (`data-raw/benchmark.R`), XGBoost has the higher floor, the score on the hardest projects. By the highest `lower`, the best of its 180 settings beats the best of AdaBoost's 1,320 (0.71 against 0.67). By the best worst project, its grid beats AdaBoost's as well (0.71 against 0.68). The first regularizer seems to matter: the ten XGBoost settings with the highest `lower`, and the ten with the best worst project, all set `min_child_weight` to 5. The second shows no clear pattern: at `lambda` 1 and at 10, the best `lower` and the best worst project differ by less than 0.01. The higher floor, not the score on HOLZ, is the reason to move on. The same search runs in [tidymodels](https://www.tidymodels.org), the framework the rsample package of Listing 10 belongs to. The comparison is not fully even, though: XGBoost was tuned over five hyperparameters, AdaBoost over three.
+XGBoost is the next place to go. It boosts trees by gradient steps, as the Conclusion explains, and it adds two regularizers that AdaBoost lacks. `min_child_weight` blocks a split that would leave a leaf with too little data. `lambda` shrinks the leaf values toward zero, an L2 penalty. On the six tuning projects, in the search behind `benchmark` (`data-raw/benchmark.R`), XGBoost has the higher floor, the score on the hardest projects. By the highest `lower`, the best of its 180 settings beats the best of AdaBoost's 1,320 (0.71 against 0.67). By the best worst project, its grid beats AdaBoost's as well (0.71 against 0.68). The first regularizer seems to matter: the ten XGBoost settings with the highest `lower`, and the ten with the best worst project, all set `min_child_weight` to 5. The second shows no clear pattern: at `lambda` 1 and at 10, the best `lower` and the best worst project differ by less than 0.01. The higher floor, not the score on HOLZ, is the reason to move on. The same search runs in [tidymodels](https://www.tidymodels.org). The comparison is not fully even, though: XGBoost was tuned over five hyperparameters, AdaBoost over three.
 
 Note: Min child weight in xgb can be emulated with minbucket (round(minsplit / 3) about 7)
 minsplit: minimum number of observations that must exist in a parent node before `rpart` we attempt a split
@@ -2492,7 +2493,7 @@ Under `D2`, the weights that round 2 of Listing 25 fits its stump to, the first 
 :::
 
 ::: {.callout-note title="Check in tutorial"}
-- **Verified.** All 7 checks of `tree-craft` print `TRUE` after Listing 37 and its package solution (1 Dec; adatutor 1.0.0 from source, rpart 4.1.27, R 4.6.2). They also print `TRUE` after all 75 earlier chunks of the script, which ran without error and left the objects the chunk reads as they were after Listing 37. Under weights of 1, `D1`, `D2`, the round-10 weights of Listing 25 (replayed from `ada_diy`) and the random weights of Listing 17, at depths 1 to 5, all 25 trees of `grow_tree()` matched `rpart(cp = -1, xval = 0)` in their questions (predictor and exact cut), leaf classes, retrodictions and test predictions.
+- **Verified.** All 7 checks of `tree-craft` print `TRUE` after Listing 37 and its adatutor shortcut (1 Dec; adatutor 1.0.0 from source, rpart 4.1.27, R 4.6.2). They also print `TRUE` after all 74 earlier chunks of the script, which ran without error and left the objects the chunk reads as they were after Listing 37. Under weights of 1, `D1`, `D2`, the round-10 weights of Listing 25 (replayed from `ada_diy`) and the random weights of Listing 17, at depths 1 to 5, all 25 trees of `grow_tree()` matched `rpart(cp = -1, xval = 0)` in their questions (predictor and exact cut), leaf classes, retrodictions and test predictions.
 - **Numbers in the paragraph.** First question `power.o` at 0.5466, then `power.o` at 0.4164, `n.o` at 399.5 and `n.o` at 186. After two questions in a row, the four groups hold 7, 19, 105 and 10 study effects; the five leaves hold 7, 19, 94, 11 and 10. The listing prints these five as `n_fx`, in this order, and the paragraph gives them; the group of 105 is not printed, because it splits again. The five `n_fx` equal `tree_rpart$frame$n` leaf by leaf and sum to 141, `nrow(trn)`; `rpart()` lists its leaves in another order (19, 7, 11, 94, 10). The leaves hold 3, 1, 52, 3 and 8 successes. Only in the leaf of 7 does the class by weight (success, 0.670 of its weight) differ from the class of most study effects (failure, 4 of 7). `print(tree_rpart)` shows the same sizes, but lists the side at or above the cut first at two of the four splits (24 of the 25 trees above do this at least once). Only the group of 19 would split without `minsplit` (`find_split()` asks `power.o < 0.5188`); the groups of 7 and 10 cannot leave 7 on each side.
 - **Display.** `str(tree_crft, digits.d = 4)` shows the questions with their sides and leaves, each leaf with its class and `n_fx`, in 27 lines. With the default `digits.d = 3`, `str()` prints the cut 399.5 as 400; `unlist()` turns the cuts into strings of up to 15 digits, and the default `print()` takes 70 lines.
 - **The name `n_fx`.** The leaf element takes the name that Listing 4 gives the number of study effects (`n_fx <- nrow(df)`). `rpart()` calls the same count `n` (`frame$n`); the leaf does not, because `n` would sit next to the predictor `n.o` (sample size).
@@ -2554,7 +2555,7 @@ all.equal(auroc_cls_crft, auroc(y_tst, y_prd_cls))
 :::
 
 ::: {.callout-note title="Check in tutorial"}
-- **Verified.** All 3 checks print `TRUE` after Listing 37 and its package solution (adatutor 1.0.0 from source), also with the trees appendix run first. On the margin, the 240 pairs of 15 successes and 16 failures give 0.7 by hand, from `auroc()` and from `PRROC::roc.curve()`, with no tied pairs.
+- **Verified.** All 3 checks print `TRUE` after Listing 37 and its adatutor shortcut (adatutor 1.0.0 from source), also with the trees appendix run first. On the margin, the 240 pairs of 15 successes and 16 failures give 0.7 by hand, from `auroc()` and from `PRROC::roc.curve()`, with no tied pairs.
 - **On the class labels.** The by-hand share, `auroc(y_tst, y_prd_cls)` and `(sns + spc) / 2` all give 0.6104167, with 117 tied pairs. Sensitivity is 8 of 15 and specificity 11 of 16: 88 pairs right, 40 + 77 = 117 ties, and 35 wrong.
 - **Why the labels give the balanced accuracy.** The share is `(TP * TN + 0.5 * (TP * FP + FN * TN)) / (P * N)`, which equals `(sns + spc) / 2` for any labels. The algebra is ours, and the numbers come from the run.
 - **Not verified.** Data other than this test set, missing margins or labels (none here), and run time and memory on large data, where `outer()` builds one cell per pair.
