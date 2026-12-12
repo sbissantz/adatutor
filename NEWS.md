@@ -96,7 +96,7 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
 ## New data
 
 * `altmext` holds 202 study effects from seven replication projects, those
-  of `altmejd` plus Many Labs 2 and Holzmeister et al. (2024).
+  of `altmejd` plus Many Labs 2 and Holzmeister et al. (2025).
   `altmext_splits` is a stratified 70/15/15 split of it. `ssrp1026`,
   `holz1026` and `mltwo1026` hold the rows it adds or replaces.
 

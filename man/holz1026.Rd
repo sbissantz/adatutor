@@ -10,7 +10,7 @@ A data frame with 26 rows (study effects) and the 7 columns of
 number (\code{holz.1} to \code{holz.41}).
 }
 \source{
-Holzmeister F, Johannesson M, Camerer CF, et al. (2024) Examining
+Holzmeister F, Johannesson M, Camerer CF, et al. (2025) Examining
 the replicability of online experiments selected by a decision market.
 Nature Human Behaviour 9: 316-330.
 \doi{10.1038/s41562-024-02062-9}
@@ -21,7 +21,7 @@ Data: \url{https://osf.io/sk82q/}.
 holz1026
 }
 \description{
-The 26 online experiments that Holzmeister et al. (2024) replicated.
+The 26 online experiments that Holzmeister et al. (2025) replicated.
 }
 \section{License}{
 

@@ -17,7 +17,7 @@
 #   "Analysis/Data/Data Processed/D3 - ReplicationResults.csv". The ssrp.X ids
 #   come from Altmejd et al.'s codebook (https://osf.io/7ad56, file
 #   "SSRP-evaluation/ssrp_data/codebook.csv"), so they match ssrp723.
-# - Holzmeister et al. (2024), https://osf.io/sk82q, file
+# - Holzmeister et al. (2025), https://osf.io/sk82q, file
 #   "data/proc/data_to_use.csv".
 # - Many Labs 2: Klein et al. (2018), https://osf.io/8cd4r, files
 #   "!!Figures_Tables/table5data_RM.csv", "!!RawData/ML2_OriginalEffects.csv"

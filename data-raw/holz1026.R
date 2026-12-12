@@ -2,7 +2,7 @@
 # Holzmeister Data Set (Oct 2026) #
 ##################################
 #
-# The data come from Holzmeister et al. (2024), https://osf.io/sk82q, file
+# The data come from Holzmeister et al. (2025), https://osf.io/sk82q, file
 # data/proc/data_to_use.csv, snapshotted by data-raw/extdata1026.R. 41 MTurk
 # experiments published in PNAS 2015-2018 went to a decision market of 162
 # social scientists; 26 were replicated: the 12 highest-priced, the 12

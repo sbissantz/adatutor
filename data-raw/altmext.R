@@ -4,7 +4,7 @@
 #
 # Altmejd et al.'s four projects (altmejd723, unchanged) with SSRP rebuilt
 # from its own results file (ssrp1026) and two more projects: Holzmeister et
-# al. 2024 (holz1026) and Many Labs 2 (mltwo1026). Same columns as altmejd723
+# al. 2025 (holz1026) and Many Labs 2 (mltwo1026). Same columns as altmejd723
 # and the same rule as Altmejd et al.: one row per original effect, Many Labs'
 # multi-lab claims as the pooled result.
 

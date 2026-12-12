@@ -248,6 +248,8 @@ tutplot_logoscheme(
 )
 ```
 
+# Module 2: Classification Stumps
+
 #### Listing 10
 
 Restore the stratified split from the adatutor package.
@@ -261,8 +263,6 @@ trn <- altmext_splits$train
 vld <- altmext_splits$valid
 tst <- altmext_splits$test
 ```
-
-# Module 2: Classification Stumps
 
 #### Listing 11
 
@@ -1143,14 +1143,14 @@ ada_mc$estimates[1, "test", "auroc"]
 
 #### Listing 47
 
-Repeat the draw 20 times, score the test part each time, and summarize the 20 estimates (about a minute).
+Repeat the draw 100 times, score the test part each time, and summarize the 100 estimates (about six minutes).
 
 ```{r monte-carlo-repeat}
-# 20 draws
+# 100 draws
 set.seed(112)
-auroc_mc <- numeric(20)
+auroc_mc <- numeric(100)
 n_tst <- round(0.3 * nrow(df_noholz))
-for (r in seq_len(20)) {
+for (r in seq_len(100)) {
   df_noholz$part <- "train"
   tst_idx <- sample(nrow(df_noholz), n_tst)
   df_noholz$part[tst_idx] <- "test"

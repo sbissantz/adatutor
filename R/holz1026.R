@@ -1,12 +1,12 @@
 #' Holzmeister et al.'s decision-market replications
 #'
-#' The 26 online experiments that Holzmeister et al. (2024) replicated.
+#' The 26 online experiments that Holzmeister et al. (2025) replicated.
 #'
 #' @format A data frame with 26 rows (study effects) and the 7 columns of
 #'   [altmext], `replicate` coded 0/1. `eid` carries the authors' study
 #'   number (`holz.1` to `holz.41`).
 #'
-#' @source Holzmeister F, Johannesson M, Camerer CF, et al. (2024) Examining
+#' @source Holzmeister F, Johannesson M, Camerer CF, et al. (2025) Examining
 #'   the replicability of online experiments selected by a decision market.
 #'   Nature Human Behaviour 9: 316-330.
 #'   \doi{10.1038/s41562-024-02062-9}
