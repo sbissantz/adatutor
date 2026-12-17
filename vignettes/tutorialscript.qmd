@@ -916,12 +916,15 @@ spc <- mean(y_prd_cls[y_tst == "failure"] == -1)
 
 # Balanced accuracy
 (sns + spc) / 2
-
-# AUROC on the class labels
 auroc(y_tst, y_prd_cls)
 
-# AUROC on the margin
+# AUROC (all thresholds)
 auroc(y_tst, y_prd_mgn)
+
+# AUROC by hand: success above failure?
+mgn_scs <- y_prd_mgn[y_tst == "success"]
+mgn_flr <- y_prd_mgn[y_tst == "failure"]
+mean(outer(mgn_scs, mgn_flr, ">"))
 ```
 
 #### Listing 36
@@ -929,8 +932,12 @@ auroc(y_tst, y_prd_mgn)
 Compute more performance metrics with the adatutor package.
 
 ```{r metrics-pkg}
-# Multiple metrics in one call
-assess(y_tst, score = y_prd_mgn)
+# Performance metrics
+assess(
+  y_tst,
+  score = y_prd_mgn,
+  threshold = 0
+)
 ```
 
 ## Leave-One-Group-Out Cross-Validation
