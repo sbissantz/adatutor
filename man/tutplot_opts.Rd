@@ -34,6 +34,7 @@ or text size, pass \code{width}, \code{height} or \code{pointsize} together with
 Other tutorial plots:
 \code{\link[=gauge]{gauge()}},
 \code{\link{tutplot}},
+\code{\link[=tutplot_boundaries]{tutplot_boundaries()}},
 \code{\link[=tutplot_boundary]{tutplot_boundary()}},
 \code{\link[=viridis_tree]{viridis_tree()}}
 }

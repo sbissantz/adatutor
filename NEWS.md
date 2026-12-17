@@ -82,7 +82,13 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
   `tutplot_importance()`, `tutplot_logocv()`, `tutplot_logoscheme()`,
   `tutplot_modelweight()`, `tutplot_updatefactor()` and
   `tutplot_weightupdate()` draw the figures of the revised tutorial, using
-  the settings in `tutplot_opts`. `viridis_tree()` colors an rpart tree for
+  the settings in `tutplot_opts`. With `xlim` and `ylim`,
+  `tutplot_boundary()` zooms in or draws a test set on the axes of the
+  training set, and leaves out the points outside the limits.
+  `tutplot_boundaries()` draws the boundary of one fit over two or more data
+  sets, such as the training and the test set, in panels side by side that
+  share the axes and one key. In both, `xticks` and `yticks` place the
+  ticks. `viridis_tree()` colors an rpart tree for
   `rpart.plot::rpart.plot()`.
 
 * The figures print at the size they are drawn. `tutplot_opts` holds the

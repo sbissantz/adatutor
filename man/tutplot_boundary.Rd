@@ -19,6 +19,10 @@ tutplot_boundary(
   subtitle = NULL,
   xlab = NULL,
   ylab = NULL,
+  xlim = NULL,
+  ylim = NULL,
+  xticks = NULL,
+  yticks = NULL,
   file = NULL,
   width = tutplot_opts$full[["width"]],
   height = tutplot_opts$full[["height"]],
@@ -30,17 +34,20 @@ tutplot_boundary(
 \item{fit}{An rpart tree or a fit from \code{\link[=adaboost]{adaboost()}}.}
 
 \item{data}{A data frame with the model's predictors and the outcome. It
-sets the plotting range and supplies the points. Predictors other than
-\code{features} are held at their median in \code{data}.}
+supplies the points, and its range sets each of \code{xlim} and \code{ylim} that is
+\code{NULL}. Predictors other than \code{features} are held at their median in
+\code{data}.}
 
 \item{features}{The names of the two features. \code{NULL} works when the model
 has exactly two predictors and stops otherwise.}
 
 \item{shade}{\code{"margin"} or \code{"class"}. \code{"margin"} lays the viridis scale
 over the score, centered on zero, so the classes sit at its ends. For a
-tree, the scale runs from -0.5 to 0.5; for an ensemble, it runs to the
-largest margin, so its colors do not compare across plots. \code{"class"}
-tints each side in a flat color.}
+tree, the scale runs from -0.5 to 0.5. For an ensemble, it runs to the
+largest absolute margin inside the plotting window, so its colors compare
+only across plots of one fit on the same \code{xlim} and \code{ylim}, and only when
+the fit has exactly the two plotted predictors. \code{"class"} tints each side
+in a flat color.}
 
 \item{resolution}{The number of grid points per axis.}
 
@@ -67,6 +74,20 @@ and its end labels gets no bar.}
 
 \item{xlab, ylab}{Axis labels. \code{NULL} uses the feature names.}
 
+\item{xlim, ylim}{The plotting range of the first and the second feature,
+each as two finite numbers in increasing order. The shading and the
+boundary are computed over this range at \code{resolution} points per axis, and
+points outside it are left out. \code{NULL} uses the range in \code{data}. The same
+limits put two plots of one fit on the same axes, such as one of the
+training set and one of the test set. The two show the same boundary only
+when the fit has exactly the two plotted predictors: any other predictor
+is held at its median in \code{data}, which differs between the sets.
+\code{\link[=tutplot_boundaries]{tutplot_boundaries()}} draws such plots side by side in one figure.}
+
+\item{xticks, yticks}{Where to put the ticks of the x-axis and the y-axis,
+as finite numbers. Ticks outside \code{xlim} and \code{ylim} are left out. \code{NULL}
+lets \code{\link[graphics:axis]{graphics::axis()}} place them.}
+
 \item{file}{A path to write a PDF to, or \code{NULL} to draw on the current
 device.}
 
@@ -79,7 +100,8 @@ device.}
 Invisibly, a list with the axis sequences \code{x1} and \code{x2}, the matrix
 of scores \code{z}, the feature names \code{features}, the number of misclassified
 points \code{n_misclassified}, and the number of points with an observed class
-\code{n_points}. The counts are \code{NA} when \code{data} has no outcome column. An
+\code{n_points}. The counts cover all rows of \code{data}, including those outside
+\code{xlim} and \code{ylim}. They are \code{NA} when \code{data} has no outcome column. An
 outcome that is not a two-level factor, 0/1, -1/1, or logical gives \code{NA}
 counts with \code{show_points = FALSE} and an error with \code{show_points = TRUE}.
 }
@@ -110,6 +132,16 @@ grid$n_points
 # flat tints instead of the margin scale
 tutplot_boundary(h, train, resolution = 60, shade = "class")
 
+# the test set on the axes of the training set, up to a sample size of 750
+test <- altmext_splits$test
+tutplot_boundary(
+  h,
+  test,
+  resolution = 60,
+  xlim = range(train$power.o),
+  ylim = c(0, 750)
+)
+
 }
 \seealso{
 \link{tutplot} for the other figures.
@@ -117,6 +149,7 @@ tutplot_boundary(h, train, resolution = 60, shade = "class")
 Other tutorial plots:
 \code{\link[=gauge]{gauge()}},
 \code{\link{tutplot}},
+\code{\link[=tutplot_boundaries]{tutplot_boundaries()}},
 \code{\link{tutplot_opts}},
 \code{\link[=viridis_tree]{viridis_tree()}}
 }

@@ -268,6 +268,7 @@ folds$n
 
 Other tutorial plots:
 \code{\link[=gauge]{gauge()}},
+\code{\link[=tutplot_boundaries]{tutplot_boundaries()}},
 \code{\link[=tutplot_boundary]{tutplot_boundary()}},
 \code{\link{tutplot_opts}},
 \code{\link[=viridis_tree]{viridis_tree()}}

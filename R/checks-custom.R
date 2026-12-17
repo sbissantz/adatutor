@@ -20,6 +20,105 @@ check_df <- function(x) {
   }
 }
 
+#' Stop unless `x` is a list of two or more data frames
+#' @noRd
+check_df_list <- function(x) {
+  argument <- deparse1(substitute(x))
+  # a data frame is a list too, so it is tested first
+  if (is.data.frame(x) || !is.list(x) || length(x) < 2L) {
+    stop(
+      "`",
+      argument,
+      "` must be a list of two or more data frames, one per panel. ",
+      "For one data frame, use tutplot_boundary().",
+      call. = FALSE
+    )
+  }
+  for (i in seq_along(x)) {
+    if (!is.data.frame(x[[i]])) {
+      stop(
+        "`",
+        argument,
+        "[[",
+        i,
+        "]]` is not a data frame. Make each element of `",
+        argument,
+        "` a data frame.",
+        call. = FALSE
+      )
+    }
+  }
+}
+
+#' Stop unless `data` has all of `columns`
+#' @param argument The name of `data` for the message.
+#' @noRd
+check_columns <- function(
+  data,
+  columns,
+  argument = deparse1(substitute(data))
+) {
+  missing_columns <- setdiff(columns, names(data))
+  if (length(missing_columns)) {
+    stop(
+      "column(s) not found in `",
+      argument,
+      "`: ",
+      paste(missing_columns, collapse = ", "),
+      call. = FALSE
+    )
+  }
+}
+
+#' Stop unless `x` is `NULL` or two finite numbers in increasing order
+#' @noRd
+check_limits <- function(x) {
+  if (is.null(x)) {
+    return(invisible(NULL))
+  }
+  argument <- deparse1(substitute(x))
+  # each test runs only on what the one before let through
+  valid <- is.numeric(x) && length(x) == 2L && all(is.finite(x)) && x[1] < x[2]
+  if (!valid) {
+    stop(
+      "`",
+      argument,
+      "` must be two finite numbers in increasing order.",
+      call. = FALSE
+    )
+  }
+  # plot() and image() pad the limits, so a span near the largest double
+  # overflows there, after pdf() has opened its file; one span either side
+  # covers both pads
+  if (!all(is.finite(x + c(-1, 1) * diff(x)))) {
+    stop("`", argument, "` is too wide to plot.", call. = FALSE)
+  }
+}
+
+#' Stop unless `x` is `NULL` or finite numbers
+#' @noRd
+check_ticks <- function(x) {
+  if (is.null(x)) {
+    return(invisible(NULL))
+  }
+  if (!is.numeric(x) || !all(is.finite(x))) {
+    stop(
+      "`",
+      deparse1(substitute(x)),
+      "` must be finite numbers, or `NULL` for the default ticks.",
+      call. = FALSE
+    )
+  }
+}
+
+#' Stop unless a plot's grid has at least 2 points per axis
+#' @noRd
+check_resolution <- function(resolution) {
+  if (resolution < 2L) {
+    stop("`resolution` must be at least 2.", call. = FALSE)
+  }
+}
+
 #' Stop unless `eta` is one number above 0; note when it is above 1
 #' @noRd
 check_eta <- function(x) {

@@ -185,6 +185,13 @@ test_that("a rejected argument leaves no device open and no file", {
   expect_clean("one feature")
 
   expect_error(
+    tutplot_boundary(fit, altmext, ylim = c(750, 0), file = f),
+    "`ylim` must be two finite numbers in increasing order.",
+    fixed = TRUE
+  )
+  expect_clean("limits in decreasing order")
+
+  expect_error(
     tutplot_boundary(fit, as.list(altmext), file = f),
     "`data` is not a data frame"
   )
@@ -1297,4 +1304,1111 @@ test_that("the top margin holds a strip only when one is drawn", {
   }
   expect_identical(read_title_line("top"), read_title_line(NULL))
   expect_equal(read_title_line("top"), 1.0 + 1.4 - 1.5)
+})
+
+# ---- axis limits -----------------------------------------------------------
+
+# an ensemble grown on the training set, like the script's `ada_two`
+fit_paper_ensemble <- function() {
+  fit_paper_stump() |>
+    adaboost(n_iter = 20, eta = 1, verbose = FALSE, check_inputs = FALSE)
+}
+
+# the data points: the one points() call with more than the legend's two
+find_points <- function(calls) {
+  Filter(\(call) length(call[[2]]$x) > 2L, find_calls(calls, "C_plotXY"))
+}
+
+# the figure's calls and value, and the plot window it drew in
+read_window <- function(...) {
+  out <- record_calls({
+    value <- tutplot_boundary(...)
+    list(value = value, usr = graphics::par("usr"))
+  })
+  list(calls = out$calls, value = out$value$value, usr = out$value$usr)
+}
+
+test_that("without limits the figure is drawn over the range of the data", {
+  train <- altmext_splits$train
+  fit <- fit_paper_ensemble()
+  default <- read_window(fit, train, resolution = 20)
+  explicit <- read_window(
+    fit,
+    train,
+    resolution = 20,
+    xlim = range(train$power.o),
+    ylim = range(train$n.o)
+  )
+  expect_identical(explicit, default)
+  # the grid of the figure before it took limits
+  expect_identical(
+    default$value$x1,
+    seq(min(train$power.o), max(train$power.o), length.out = 20)
+  )
+  expect_identical(
+    default$value$x2,
+    seq(min(train$n.o), max(train$n.o), length.out = 20)
+  )
+  expect_length(find_points(default$calls)[[1]][[2]]$x, nrow(train))
+})
+
+test_that("limits wider than the data are filled by the shading", {
+  train <- altmext_splits$train
+  xlim <- c(0, 1.2)
+  ylim <- c(-100, 3000)
+  drawn <- read_window(
+    fit_paper_ensemble(),
+    train,
+    resolution = 20,
+    xlim = xlim,
+    ylim = ylim
+  )
+  g <- drawn$value
+  expect_identical(range(g$x1), xlim)
+  expect_identical(range(g$x2), ylim)
+  expect_equal(dim(g$z), c(20L, 20L))
+
+  # the window is the limits, padded by plot()'s usual 4 percent on each side
+  expect_equal(drawn$usr, c(xlim + c(-1, 1) * 0.048, ylim + c(-1, 1) * 124))
+  # the shading is the first raster; image() centers its cells on the grid, so
+  # it reaches half a cell past each limit
+  shading <- find_calls(drawn$calls, "C_raster")[[1]]
+  half <- c(diff(xlim), diff(ylim)) / 19 / 2
+  expect_equal(
+    c(shading[[3]], shading[[5]]),
+    xlim + c(-1, 1) * half[1]
+  )
+  expect_equal(
+    c(shading[[4]], shading[[6]]),
+    ylim + c(-1, 1) * half[2]
+  )
+  # the boundary runs from the bottom limit to the top one
+  lines <- grDevices::contourLines(g$x1, g$x2, g$z, levels = 0)
+  expect_equal(range(unlist(lapply(lines, `[[`, "y"))), ylim)
+  # every point lies inside, so every point is drawn
+  expect_length(find_points(drawn$calls)[[1]][[2]]$x, nrow(train))
+})
+
+test_that("limits narrower than the data keep the resolution and the counts", {
+  train <- altmext_splits$train
+  ylim <- c(0, 700)
+  drawn <- read_window(
+    fit_paper_stump(),
+    train,
+    resolution = 20,
+    ylim = ylim
+  )
+  g <- drawn$value
+  expect_identical(g$x2, seq(0, 700, length.out = 20))
+  expect_identical(range(g$x1), range(train$power.o))
+
+  # the five studies above 700 are left out, the one at 704 too, although it
+  # lies inside the plot window, in the band that pads the limits
+  above <- train$n.o > 700
+  expect_identical(sort(train$n.o[above]), c(704L, 735L, 1209L, 2612L, 2646L))
+  expect_lt(704, drawn$usr[4])
+  points <- find_points(drawn$calls)
+  expect_length(points, 1L)
+  expect_setequal(points[[1]][[2]]$y, train$n.o[!above])
+  expect_length(points[[1]][[2]]$y, sum(!above))
+
+  # the counts still cover every row, for a caption on the whole set
+  expect_identical(g$n_misclassified, 39L)
+  expect_identical(g$n_points, 141L)
+})
+
+test_that("points left out take their style with them", {
+  # fill, ring and size must be subset with the coordinates, or a point left
+  # out would pass its look on to the next one drawn
+  train <- altmext_splits$train
+  fit <- fit_paper_stump()
+  out <- record_calls(tutplot_boundary(
+    fit,
+    train,
+    resolution = 20,
+    ylim = c(0, 150)
+  ))
+  points <- find_points(out$calls)
+  expect_length(points, 1L)
+  points <- points[[1]]
+
+  wrong <- find_misclassified(fit, train, "replicate")
+  inside <- train$n.o <= 150
+  # 102 points are left, 27 of them misclassified
+  expect_identical(sum(inside), 102L)
+  expect_identical(sum(wrong & inside), 27L)
+  # misclassified first, then the correct ones, each without those left out
+  kept <- order(!wrong)
+  kept <- kept[inside[kept]]
+  look <- style_points(
+    as_binary(train$replicate),
+    wrong,
+    viridisLite::viridis(2)
+  )
+  expect_identical(points[[2]]$x, train$power.o[kept])
+  # points() stores the integer sample sizes as doubles
+  expect_identical(points[[2]]$y, as.double(train$n.o[kept]))
+  # col, bg, cex and lwd, in drawing order
+  expect_identical(points[[6]], look$ring[kept])
+  expect_identical(points[[7]], look$fill[kept])
+  expect_identical(points[[8]], look$cex[kept])
+  expect_identical(points[[9]], look$lwd[kept])
+  # the 27 pale points come first
+  expect_identical(points[[8]], rep(c(1.05, 1.2), c(27L, 75L)))
+})
+
+test_that("limits must be two increasing finite numbers that can be plotted", {
+  fit <- fit_paper_stump()
+  train <- altmext_splits$train
+  invalid <- list(
+    "words" = c("0", "1"),
+    "one number" = 1,
+    "three numbers" = c(0, 1, 2),
+    "an infinite one" = c(0, Inf),
+    "a missing one" = c(NA, 1),
+    "decreasing" = c(1, 0),
+    "equal" = c(1, 1)
+  )
+  for (case in names(invalid)) {
+    expect_error(
+      tutplot_boundary(fit, train, xlim = invalid[[case]]),
+      "`xlim` must be two finite numbers in increasing order.",
+      fixed = TRUE,
+      label = paste("an `xlim` of", case)
+    )
+    expect_error(
+      tutplot_boundary(fit, train, ylim = invalid[[case]]),
+      "`ylim` must be two finite numbers in increasing order.",
+      fixed = TRUE,
+      label = paste("a `ylim` of", case)
+    )
+  }
+
+  # finite, but plot() and image() would pad them past the largest double
+  too_wide <- list(
+    "an infinite span" = c(-1e308, 1e308),
+    "a span that overflows when padded" = c(0, 1.75e308)
+  )
+  for (case in names(too_wide)) {
+    expect_error(
+      tutplot_boundary(fit, train, xlim = too_wide[[case]]),
+      "`xlim` is too wide to plot.",
+      fixed = TRUE,
+      label = paste("an `xlim` of", case)
+    )
+    expect_error(
+      tutplot_boundary(fit, train, ylim = too_wide[[case]]),
+      "`ylim` is too wide to plot.",
+      fixed = TRUE,
+      label = paste("a `ylim` of", case)
+    )
+  }
+})
+
+test_that("a test set on the training set's limits marks its own errors", {
+  train <- altmext_splits$train
+  test <- altmext_splits$test
+  fit <- fit_paper_ensemble()
+  draw <- function(data) {
+    record_calls(tutplot_boundary(
+      fit,
+      data,
+      resolution = 20,
+      xlim = range(train$power.o),
+      ylim = c(0, 750)
+    ))
+  }
+  trained <- draw(train)
+  tested <- draw(test)
+
+  # a fit of exactly the two plotted predictors gives the same surface on the
+  # same limits, so the panels compare; with more predictors, the others would
+  # be held at each set's own median
+  expect_identical(tested$value$x1, trained$value$x1)
+  expect_identical(tested$value$x2, trained$value$x2)
+  expect_identical(tested$value$z, trained$value$z)
+
+  # the count is the ensemble's error on the test set
+  predicted <- predict(fit, test, verbose = FALSE, check_inputs = FALSE)
+  observed <- ifelse(test$replicate == "success", 1, -1)
+  expect_identical(tested$value$n_misclassified, sum(predicted != observed))
+  expect_identical(tested$value$n_points, nrow(test))
+  expect_gt(tested$value$n_misclassified, 0L)
+
+  # and those points are drawn pale, first
+  wrong <- find_misclassified(fit, test, "replicate")
+  look <- style_points(
+    as_binary(test$replicate),
+    wrong,
+    viridisLite::viridis(2)
+  )
+  points <- find_points(tested$calls)
+  expect_length(points, 1L)
+  expect_identical(points[[1]][[2]]$x, test$power.o[order(!wrong)])
+  expect_identical(points[[1]][[7]], look$fill[order(!wrong)])
+})
+
+test_that("two panels side by side on shared limits each get their strip", {
+  train <- altmext_splits$train
+  fit <- fit_paper_stump()
+  draw <- function(data) {
+    tutplot_boundary(
+      fit,
+      data,
+      resolution = 20,
+      xlim = range(train$power.o),
+      ylim = c(0, 750)
+    )
+  }
+  out <- record_calls({
+    graphics::par(mfrow = c(1, 2))
+    draw(train)
+    draw(altmext_splits$test)
+    list(mfrow = graphics::par("mfrow"), mfg = graphics::par("mfg"))
+  })
+  # the layout survives both calls, and the second filled the second panel
+  expect_equal(out$value$mfrow, c(1, 2))
+  expect_equal(out$value$mfg, c(1, 2, 1, 2))
+  expect_length(find_calls(out$calls, "C_plot_new"), 2L)
+  # per panel, the shading and then its color bar: the four rasters
+  rasters <- find_calls(out$calls, "C_raster")
+  expect_length(rasters, 4L)
+  expect_length(find_texts(out$calls, "Boundary"), 2L)
+  # the same shading in both panels: one fit of two predictors, one grid
+  expect_identical(rasters[[3]], rasters[[1]])
+})
+# ---- several data sets in one figure ---------------------------------------
+
+# the figure of tutplot_boundaries() on a pdf device of its default size, with
+# the calls it drew and the value it returned
+read_boundaries <- function(..., size = c(width = 6.94, height = 3.66)) {
+  record_calls(
+    tutplot_boundaries(...),
+    width = size[["width"]],
+    height = size[["height"]],
+    pointsize = tutplot_opts$pointsize
+  )
+}
+
+# the plot region current, in inches from the figure's lower-left corner,
+# when each panel is shaded, each axis drawn and each axis title placed. The
+# figure is drawn `times` times on one device, after `setup()` such as a
+# layout
+read_regions <- function(
+  ...,
+  size = c(width = 6.94, height = 3.66),
+  setup = \() NULL,
+  times = 1
+) {
+  real_surface <- draw_surface
+  real_axes <- draw_axes
+  real_title <- draw_axis_title
+  panels <- list()
+  axes <- list()
+  titles <- list()
+  find_region <- function() {
+    figure <- graphics::par("fin")
+    list(
+      inches = graphics::par("plt") * figure[c(1, 1, 2, 2)],
+      usr = graphics::par("usr")
+    )
+  }
+  local_mocked_bindings(
+    draw_surface = function(...) {
+      panels[[length(panels) + 1L]] <<- find_region()
+      real_surface(...)
+    },
+    draw_axes = function(sides, ...) {
+      axes[[length(axes) + 1L]] <<- c(find_region(), list(sides = sides))
+      real_axes(sides, ...)
+    },
+    draw_axis_title = function(text, side) {
+      titles[[length(titles) + 1L]] <<- c(
+        find_region(),
+        list(text = text, side = side)
+      )
+      real_title(text, side)
+    }
+  )
+  values <- record_calls(
+    {
+      setup()
+      lapply(seq_len(times), \(i) tutplot_boundaries(...))
+    },
+    width = size[["width"]],
+    height = size[["height"]],
+    pointsize = tutplot_opts$pointsize
+  )$value
+  list(
+    panels = panels,
+    axes = axes,
+    titles = titles,
+    value = values[[times]]
+  )
+}
+
+# the title drawn on `side`, from read_regions()
+find_title <- function(regions, side) {
+  Filter(\(title) title$side == side, regions$titles)
+}
+
+# a training set split in two, so the pooled range is neither set's own
+split_by_power <- function() {
+  train <- altmext_splits$train
+  weak <- train$power.o < 0.8
+  list(weak = train[weak, ], strong = train[!weak, ])
+}
+
+# the data sets without their outcome
+drop_outcome <- function(sets) lapply(sets, \(set) set[, feat])
+
+# the points() calls that draw at least one point: plot(NULL) records one
+# that draws none
+find_drawn_points <- function(calls) {
+  Filter(\(call) length(call[[2]]$x) > 0L, find_calls(calls, "C_plotXY"))
+}
+
+test_that("tutplot_boundaries() rejects malformed input before a file", {
+  train <- altmext_splits$train
+  test <- altmext_splits$test
+  fit <- fit_paper_stump()
+  f <- tempfile(fileext = ".pdf")
+  grDevices::graphics.off()
+  on.exit(
+    {
+      grDevices::graphics.off()
+      unlink(f)
+    },
+    add = TRUE
+  )
+  expect_rejected <- function(..., message) {
+    expect_error(
+      tutplot_boundaries(..., file = f),
+      message,
+      fixed = TRUE
+    )
+    expect_null(grDevices::dev.list(), label = paste("devices after", message))
+    expect_false(file.exists(f), label = paste("a file after", message))
+    grDevices::graphics.off()
+    unlink(f)
+  }
+
+  # one data frame is a list too, of more than two columns
+  one_set <- "`data` must be a list of two or more data frames, one per panel."
+  expect_rejected(fit, train, message = one_set)
+  expect_rejected(fit, list(train), message = one_set)
+  expect_rejected(fit, "train", message = one_set)
+  expect_rejected(
+    fit,
+    list(train, as.list(test)),
+    message = "`data[[2]]` is not a data frame."
+  )
+  expect_rejected(
+    fit,
+    list(train, test[, c("power.o", "replicate")]),
+    message = "column(s) not found in `data[[2]]`: n.o"
+  )
+  expect_rejected(
+    "not a model",
+    list(train, test),
+    message = "`fit` must be an rpart object or the output of adaboost()."
+  )
+  expect_rejected(
+    fit,
+    list(train, test),
+    resolution = 1,
+    message = "`resolution` must be at least 2."
+  )
+  expect_rejected(
+    fit,
+    list(train, test),
+    ylim = c(750, 0),
+    message = "`ylim` must be two finite numbers in increasing order."
+  )
+  for (ticks in list("a", c(0, NA), c(0, Inf))) {
+    expect_rejected(
+      fit,
+      list(train, test),
+      yticks = ticks,
+      message = "`yticks` must be finite numbers, or `NULL` for the default"
+    )
+  }
+
+  # a title through `...` would sit on every panel, over the key
+  expect_rejected(
+    fit,
+    list(train, test),
+    main = "A title",
+    message = "`main` would title every panel and cover the key."
+  )
+  expect_rejected(
+    fit,
+    list(train, test),
+    sub = "A subtitle",
+    message = "`sub` would title every panel and cover the key."
+  )
+
+  # a fit of more predictors than the two plotted
+  wide <- rpart::rpart(
+    replicate ~ power.o + n.o + effect_size.o,
+    data = train,
+    method = "class",
+    maxdepth = 2
+  )
+  expect_rejected(
+    wide,
+    list(train, test),
+    features = c("power.o", "n.o"),
+    message = "`fit` must have exactly the two plotted predictors"
+  )
+  expect_rejected(
+    fit,
+    list(train, test),
+    features = c("power.o", "effect_size.o"),
+    message = "`features` must name the fit's two predictors, power.o and n.o."
+  )
+  expect_rejected(
+    fit,
+    list(train, test),
+    features = "power.o",
+    message = "`features` must name the fit's two predictors"
+  )
+
+  # no value to take a limit from
+  expect_rejected(
+    fit,
+    list(train[0, ], test[0, ]),
+    message = paste(
+      "`xlim` cannot be set from the data: no data set has a finite value",
+      "of power.o. Give `xlim`."
+    )
+  )
+  expect_rejected(
+    fit,
+    list(train[0, ], test[0, ]),
+    xlim = c(0, 1),
+    message = "`ylim` cannot be set from the data"
+  )
+
+  # one key for all panels cannot name two codings of the outcome
+  coded <- transform(test, replicate = as.integer(replicate) - 1L)
+  expect_rejected(
+    fit,
+    list(train, coded),
+    message = "The data sets code the outcome differently."
+  )
+  three <- transform(
+    test,
+    replicate = factor(rep_len(c("a", "b", "c"), nrow(test)))
+  )
+  expect_rejected(
+    fit,
+    list(train, three),
+    show_points = FALSE,
+    message = "The data sets code the outcome differently."
+  )
+  # an outcome that cannot be drawn stops in any panel, as in
+  # tutplot_boundary()
+  words <- transform(test, replicate = as.character(replicate))
+  expect_rejected(
+    fit,
+    list(train, words),
+    message = "`actual` must be a two-level factor, 0/1, -1/1, or logical."
+  )
+})
+
+test_that("the panels share one window, by default the range of all sets", {
+  sets <- split_by_power()
+  train <- altmext_splits$train
+  drawn <- read_boundaries(fit_paper_stump(), sets, resolution = 20)
+  g <- drawn$value
+  # each limit pooled on its own: neither set spans either range alone
+  expect_identical(
+    g$x1,
+    seq(min(train$power.o), max(train$power.o), length.out = 20)
+  )
+  expect_identical(g$x2, seq(min(train$n.o), max(train$n.o), length.out = 20))
+  for (set in sets) {
+    expect_false(identical(range(set$power.o), range(train$power.o)))
+    expect_false(identical(range(set$n.o), range(train$n.o)))
+  }
+  # both panels draw in that window, and the region over them in its own
+  windows <- find_calls(drawn$calls, "C_plot_window")
+  expect_length(windows, 3L)
+  for (window in windows[1:2]) {
+    expect_identical(window[[2]], range(g$x1))
+    expect_identical(window[[3]], range(g$x2))
+  }
+  # every point lies inside, so every point is drawn, set by set
+  drawn_n <- vapply(
+    find_points(drawn$calls),
+    \(call) length(call[[2]]$x),
+    integer(1)
+  )
+  expect_identical(drawn_n, vapply(sets, nrow, integer(1), USE.NAMES = FALSE))
+
+  # a missing value is no limit: it is left out of the pooled range
+  holed <- sets
+  holed$weak$n.o[1] <- NA
+  holed$strong$power.o[1] <- NA
+  pooled <- read_boundaries(fit_paper_stump(), holed, resolution = 20)$value
+  rows <- do.call(rbind, holed)
+  expect_equal(range(pooled$x1), range(rows$power.o, na.rm = TRUE))
+  expect_equal(range(pooled$x2), range(rows$n.o, na.rm = TRUE))
+})
+
+test_that("every panel shows the surface tutplot_boundary() draws", {
+  train <- altmext_splits$train
+  test <- altmext_splits$test
+  fit <- fit_paper_ensemble()
+  limits <- list(xlim = range(train$power.o), ylim = c(0, 750))
+  for (shade in c("margin", "class")) {
+    label <- paste("under", shade, "shading")
+    drawn <- do.call(
+      read_boundaries,
+      c(list(fit, list(train, test), resolution = 20, shade = shade), limits)
+    )
+    single <- record_calls(do.call(
+      tutplot_boundary,
+      c(list(fit, test, resolution = 20, shade = shade), limits)
+    ))
+    expect_identical(drawn$value$z, single$value$z, label = label)
+    expect_identical(drawn$value$x1, single$value$x1, label = label)
+    expect_identical(drawn$value$x2, single$value$x2, label = label)
+    expect_identical(drawn$value$features, c("power.o", "n.o"), label = label)
+
+    # the shading of each panel is the call tutplot_boundary() makes, in the
+    # same colors and opacity; under margin shading a third raster is the bar
+    rasters <- find_calls(drawn$calls, "C_raster")
+    expect_length(rasters, if (shade == "margin") 3L else 2L)
+    expect_identical(rasters[[2]], rasters[[1]], label = label)
+    expect_identical(
+      rasters[[1]],
+      find_calls(single$calls, "C_raster")[[1]],
+      label = label
+    )
+    contours <- find_calls(drawn$calls, "C_contour")
+    expect_length(contours, 2L)
+    expect_identical(contours[[2]], contours[[1]], label = label)
+    expect_identical(
+      contours[[1]],
+      find_calls(single$calls, "C_contour")[[1]],
+      label = label
+    )
+  }
+})
+
+test_that("features given in the other order swap the axes", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  fit <- fit_paper_stump()
+  window <- list(power.o = c(0.2, 1), n.o = c(0, 750))
+  default <- read_boundaries(
+    fit,
+    sets,
+    resolution = 20,
+    xlim = window$power.o,
+    ylim = window$n.o
+  )
+  swapped <- read_boundaries(
+    fit,
+    sets,
+    resolution = 20,
+    features = c("n.o", "power.o"),
+    xlim = window$n.o,
+    ylim = window$power.o
+  )
+  expect_identical(default$value$features, c("power.o", "n.o"))
+  expect_identical(swapped$value$features, c("n.o", "power.o"))
+  # the same scores on the same points, with the axes swapped
+  expect_identical(swapped$value$x1, default$value$x2)
+  expect_identical(swapped$value$x2, default$value$x1)
+  expect_equal(swapped$value$z, t(default$value$z))
+  # the points follow the axes
+  points <- find_points(swapped$calls)[[1]]
+  inside <- !find_outside(
+    sets[[1]]$power.o,
+    sets[[1]]$n.o,
+    window$power.o,
+    window$n.o
+  )
+  expect_setequal(points[[2]]$x, as.double(sets[[1]]$n.o[inside]))
+  expect_setequal(points[[2]]$y, sets[[1]]$power.o[inside])
+  # the default labels are the features: the y label, then the x label
+  read_labels <- function(drawn) {
+    vapply(find_calls(drawn$calls, "C_mtext"), \(call) call[[2]], character(1))
+  }
+  expect_identical(read_labels(default), c("n.o", "power.o"))
+  expect_identical(read_labels(swapped), c("power.o", "n.o"))
+})
+
+test_that("each panel counts the points of its own data set", {
+  train <- altmext_splits$train
+  test <- altmext_splits$test
+  fit <- fit_paper_ensemble()
+  drawn <- read_boundaries(
+    fit,
+    list(train = train, test = test),
+    resolution = 20,
+    ylim = c(0, 750)
+  )$value
+  quietly({
+    alone <- lapply(list(train = train, test = test), \(set) {
+      tutplot_boundary(fit, set, resolution = 20, ylim = c(0, 750))
+    })
+  })
+  expected_wrong <- vapply(alone, `[[`, integer(1), "n_misclassified")
+  expect_identical(drawn$n_misclassified, expected_wrong)
+  expect_identical(drawn$n_points, c(train = 141L, test = 31L))
+  # and what predict() says about the test set
+  predicted <- predict(fit, test, verbose = FALSE, check_inputs = FALSE)
+  observed <- ifelse(test$replicate == "success", 1, -1)
+  expect_identical(drawn$n_misclassified[["test"]], sum(predicted != observed))
+
+  # an unnamed list gives unnamed counts
+  unnamed <- read_boundaries(fit, list(train, test), resolution = 20)$value
+  expect_identical(unnamed$n_points, c(141L, 31L))
+})
+
+test_that("a data set without an outcome has no points and no count", {
+  train <- altmext_splits$train
+  test <- altmext_splits$test
+  fit <- fit_paper_ensemble()
+  quietly(wrong <- tutplot_boundary(fit, train, resolution = 20))
+  # the set without an outcome first: the key still names the classes of
+  # the set that has them, under either shade
+  for (shade in c("margin", "class")) {
+    bare <- read_boundaries(
+      fit,
+      list(test[, feat], train),
+      resolution = 20,
+      shade = shade
+    )
+    label <- paste("under", shade, "shading")
+    expect_identical(
+      bare$value$n_misclassified,
+      c(NA, wrong$n_misclassified),
+      label = label
+    )
+    expect_identical(bare$value$n_points, c(NA, 141L), label = label)
+    points <- find_points(bare$calls)
+    expect_length(points, 1L)
+    expect_length(points[[1]][[2]]$x, nrow(train))
+    names <- if (shade == "margin") {
+      c(find_texts(bare$calls, "Failure"), find_texts(bare$calls, "Success"))
+    } else {
+      find_texts(bare$calls, c("Success", "Failure"))
+    }
+    expect_length(names, if (shade == "margin") 2L else 1L)
+  }
+
+  # no outcome anywhere: no class names to show. Margin shading keeps its bar
+  # and names the ends as tutplot_boundary() does; class shading has no
+  # legend and no strip for it
+  none <- drop_outcome(list(train, test))
+  margin <- read_boundaries(fit, none, resolution = 20)
+  expect_length(find_texts(margin$calls, "Negative"), 1L)
+  expect_length(find_texts(margin$calls, "Positive"), 1L)
+  class <- read_regions(fit, none, resolution = 20, shade = "class")
+  expect_identical(class$value$n_points, c(NA_integer_, NA_integer_))
+  expect_equal(class$panels[[1]]$inches[4], 3.66 - 1.0 * 0.15)
+  drawn <- read_boundaries(fit, none, resolution = 20, shade = "class")
+  expect_length(find_calls(drawn$calls, "C_text"), 0L)
+  expect_length(find_drawn_points(drawn$calls), 0L)
+})
+
+test_that("show_points = FALSE draws no point but still counts", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  fit <- fit_paper_stump()
+  many <- read_boundaries(fit, sets, resolution = 20, show_points = FALSE)
+  expect_length(find_drawn_points(many$calls), 0L)
+  expect_identical(many$value$n_points, c(141L, 31L))
+  expect_identical(many$value$n_misclassified, c(39L, 7L))
+  one <- record_calls(
+    tutplot_boundary(fit, sets[[1]], resolution = 20, show_points = FALSE)
+  )
+  expect_length(find_drawn_points(one$calls), 0L)
+  expect_identical(one$value$n_points, 141L)
+})
+
+test_that("points outside the limits are left out of each panel", {
+  train <- altmext_splits$train
+  test <- altmext_splits$test
+  fit <- fit_paper_ensemble()
+  drawn <- read_boundaries(
+    fit,
+    list(train, test),
+    resolution = 20,
+    xlim = range(train$power.o),
+    ylim = c(0, 750)
+  )
+  points <- find_points(drawn$calls)
+  expect_length(points, 2L)
+  palette <- viridisLite::viridis(2)
+  for (i in 1:2) {
+    set <- list(train, test)[[i]]
+    wrong <- find_misclassified(fit, set, "replicate")
+    inside <- set$n.o <= 750
+    # misclassified first, then the correct ones, each without those left out
+    kept <- order(!wrong)
+    kept <- kept[inside[kept]]
+    look <- style_points(as_binary(set$replicate), wrong, palette)
+    expect_identical(points[[i]][[2]]$x, set$power.o[kept])
+    expect_identical(points[[i]][[2]]$y, as.double(set$n.o[kept]))
+    expect_identical(points[[i]][[7]], look$fill[kept])
+    expect_identical(points[[i]][[8]], look$cex[kept])
+  }
+  # the three studies above 750 are left out of the training panel only
+  expect_length(points[[1]][[2]]$x, 141L - 3L)
+  expect_length(points[[2]][[2]]$x, 31L)
+  # the counts still cover every row
+  expect_identical(drawn$value$n_points, c(141L, 31L))
+})
+
+test_that("only the first panel carries the y-axis and its label", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  read <- read_regions(
+    fit_paper_stump(),
+    sets,
+    resolution = 20,
+    xlab = "Power",
+    ylab = "Sample Size"
+  )
+  panels <- lapply(read$panels, `[[`, "inches")
+  # x and y in the first panel, x alone in the second
+  expect_identical(lapply(read$axes, `[[`, "sides"), list(c(1, 2), 1))
+  expect_identical(read$axes[[1]]$inches, panels[[1]])
+  expect_identical(read$axes[[2]]$inches, panels[[2]])
+  # the y label once, in the first panel; the x label once, in the region
+  # over all panels
+  y_title <- find_title(read, 2)
+  expect_length(y_title, 1L)
+  expect_identical(y_title[[1]]$text, "Sample Size")
+  expect_identical(y_title[[1]]$inches, panels[[1]])
+  x_title <- find_title(read, 1)
+  expect_length(x_title, 1L)
+  expect_identical(x_title[[1]]$text, "Power")
+  expect_equal(
+    x_title[[1]]$inches,
+    c(panels[[1]][1], panels[[2]][2], panels[[1]][3:4])
+  )
+})
+
+test_that("the axis titles sit on the lines of tutplot_boundary()", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  fit <- fit_paper_stump()
+  read_lines <- function(calls) {
+    titles <- find_calls(calls, "C_mtext")
+    stats::setNames(
+      vapply(titles, \(call) call[[4]], numeric(1)),
+      vapply(titles, \(call) call[[2]], character(1))
+    )
+  }
+  expected <- c("Power" = 2.7, "Sample Size" = 3.5)
+  labels <- list(xlab = "Power", ylab = "Sample Size")
+  many <- do.call(read_boundaries, c(list(fit, sets, resolution = 20), labels))
+  one <- record_calls(do.call(
+    tutplot_boundary,
+    c(list(fit, sets[[1]], resolution = 20), labels)
+  ))
+  expect_identical(read_lines(many$calls)[names(expected)], expected)
+  expect_identical(read_lines(one$calls)[names(expected)], expected)
+})
+
+test_that("ticks go where they are asked for, inside the limits", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  fit <- fit_paper_stump()
+  read_ticks <- function(calls) {
+    lapply(find_calls(calls, "C_axis"), \(call) list(call[[2]], call[[3]]))
+  }
+  window <- list(xlim = c(0.2, 1), ylim = c(0, 750))
+  ticks <- list(xticks = c(0, 0.2, 0.6, 1), yticks = seq(0, 1000, 250))
+  inside <- list(c(0.2, 0.6, 1), seq(0, 750, 250))
+
+  many <- do.call(
+    read_boundaries,
+    c(list(fit, sets, resolution = 20), window, ticks)
+  )
+  expect_identical(
+    read_ticks(many$calls),
+    list(list(1, inside[[1]]), list(2, inside[[2]]), list(1, inside[[1]]))
+  )
+  one <- record_calls(do.call(
+    tutplot_boundary,
+    c(list(fit, sets[[1]], resolution = 20), window, ticks)
+  ))
+  expect_identical(
+    read_ticks(one$calls),
+    list(list(1, inside[[1]]), list(2, inside[[2]]))
+  )
+
+  # NULL leaves them to axis(); ticks all outside leave the axis bare
+  bare <- do.call(
+    read_boundaries,
+    c(list(fit, sets, resolution = 20, yticks = 1000), window)
+  )
+  expect_identical(
+    read_ticks(bare$calls),
+    list(list(1, NULL), list(2, numeric(0)), list(1, NULL))
+  )
+
+  # the same check as tutplot_boundaries(), before any device
+  grDevices::graphics.off()
+  for (bad in list("a", c(0, NA), c(0, Inf))) {
+    expect_error(
+      tutplot_boundary(fit, sets[[1]], xticks = bad),
+      "`xticks` must be finite numbers, or `NULL` for the default ticks.",
+      fixed = TRUE
+    )
+  }
+  expect_null(grDevices::dev.list())
+})
+
+test_that("panels are equal and side by side, under tutplot_boundary()'s strip", {
+  sets <- c(split_by_power(), list(test = altmext_splits$test))
+  # a margin line is 0.15 inches at pointsize 9
+  line <- 0.15
+  size <- c(width = 6.94, height = 3.66)
+  for (n in 2:3) {
+    read <- read_regions(fit_paper_stump(), sets[seq_len(n)], resolution = 20)
+    panels <- lapply(read$panels, `[[`, "inches")
+    expect_length(panels, n)
+    expect_length(read$value$n_points, n)
+    widths <- vapply(panels, \(region) region[2] - region[1], numeric(1))
+    expect_equal(widths, rep(widths[1], n))
+    lefts <- vapply(panels, `[`, numeric(1), 1)
+    rights <- vapply(panels, `[`, numeric(1), 2)
+    # 4.9 lines at the left, as in tutplot_boundary(), and 0.3 between panels
+    expect_equal(lefts[1], 4.9 * line)
+    expect_equal(lefts[-1] - rights[-n], rep(0.3 * line, n - 1))
+    expect_equal(rights[n], size[["width"]] - 1.0 * line)
+    # 4 lines below; above, one line and the strip of 1.9, as in
+    # tutplot_boundary()
+    for (region in panels) {
+      expect_equal(region[3:4], c(4.0, size[["height"]] / line - 2.9) * line)
+    }
+    # all panels on one window
+    usr <- lapply(read$panels, `[[`, "usr")
+    expect_identical(usr, rep(usr[1], n))
+    # the region over all panels spans them exactly
+    expect_equal(
+      find_title(read, 1)[[1]]$inches,
+      c(lefts[1], rights[n], panels[[1]][3], panels[[1]][4])
+    )
+  }
+
+  # the class legend gets the strip too; without a key, the top is one line
+  class <- read_regions(
+    fit_paper_stump(),
+    sets[1:2],
+    resolution = 20,
+    shade = "class"
+  )
+  expect_equal(class$panels[[1]]$inches[4], size[["height"]] - 2.9 * line)
+  bare <- read_regions(
+    fit_paper_stump(),
+    sets[1:2],
+    resolution = 20,
+    add_colorbar = FALSE
+  )
+  expect_equal(bare$panels[[1]]$inches[4], size[["height"]] - 1.0 * line)
+  # arguments for plot() reach every panel
+  tight <- read_regions(
+    fit_paper_stump(),
+    sets[1:2],
+    resolution = 20,
+    xaxs = "i"
+  )
+  for (panel in tight$panels) {
+    expect_equal(panel$usr[1:2], range(altmext_splits$train$power.o))
+  }
+})
+
+test_that("in a layout of unequal cells, each figure fits its own cell", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  line <- 0.15
+  cases <- list(
+    widths = list(
+      size = c(width = 10, height = 3.66),
+      setup = \() graphics::layout(matrix(1:2, 1), widths = c(2, 1)),
+      cells = list(c(20 / 3, 3.66), c(10 / 3, 3.66))
+    ),
+    heights = list(
+      size = c(width = 6.94, height = 7.32),
+      setup = \() graphics::layout(matrix(1:2, 2), heights = c(2, 1)),
+      cells = list(c(6.94, 7.32 * 2 / 3), c(6.94, 7.32 / 3))
+    )
+  )
+  for (name in names(cases)) {
+    case <- cases[[name]]
+    read <- read_regions(
+      fit_paper_stump(),
+      sets,
+      resolution = 20,
+      size = case$size,
+      setup = case$setup,
+      times = 2
+    )
+    expect_length(read$panels, 4L)
+    for (call in 1:2) {
+      cell <- case$cells[[call]]
+      first <- read$panels[[2 * call - 1]]$inches
+      last <- read$panels[[2 * call]]$inches
+      label <- paste("figure", call, "in a layout of unequal", name)
+      # the margins in inches are the same in every cell
+      expect_equal(first[1], 4.9 * line, label = label)
+      expect_equal(last[2], cell[1] - 1.0 * line, label = label)
+      expect_equal(first[3], 4.0 * line, label = label)
+      expect_equal(first[4], cell[2] - 2.9 * line, label = label)
+    }
+  }
+})
+
+test_that("a figure too small for its panels stops cleanly", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  fit <- fit_paper_stump()
+  too_small <- "The figure is too small for 2 panels. Make it wider or taller."
+
+  # on the current device: the clear message, and its margins as they were,
+  # although the device is too small for any plot
+  local({
+    grDevices::pdf(NULL, width = 6.94, height = 0.6, pointsize = 9)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    before <- graphics::par("mar")
+    expect_error(
+      tutplot_boundaries(fit, sets, resolution = 20),
+      too_small,
+      fixed = TRUE
+    )
+    expect_identical(graphics::par("mar"), before)
+  })
+
+  # to a file: no file left behind, and no device left open
+  grDevices::graphics.off()
+  f <- tempfile(fileext = ".pdf")
+  on.exit(unlink(f), add = TRUE)
+  # 0.93 inches of margins and gap leave a 0.9-inch figure no panel width
+  cases <- list(short = c(6.94, 0.6), narrow = c(0.9, 3.66))
+  for (name in names(cases)) {
+    expect_error(
+      tutplot_boundaries(
+        fit,
+        sets,
+        resolution = 20,
+        file = f,
+        width = cases[[name]][1],
+        height = cases[[name]][2]
+      ),
+      too_small,
+      fixed = TRUE
+    )
+    expect_false(file.exists(f), label = paste("a file of a", name, "figure"))
+    expect_null(grDevices::dev.list())
+  }
+})
+
+test_that("one key sits centered above all panels", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  fit <- fit_paper_ensemble()
+  margin <- read_boundaries(fit, sets, resolution = 20)
+  # one bar, and it is the last raster, drawn in the region over all panels
+  expect_length(find_texts(margin$calls, "Boundary"), 1L)
+  rasters <- find_calls(margin$calls, "C_raster")
+  bar <- rasters[[3]]
+  # that region's window is 0 to 1, padded by 4 percent on each side
+  expect_equal((bar[[3]] + bar[[5]]) / 2, 0.5)
+  expect_equal((bar[[5]] - bar[[3]]) / 1.08, 0.36)
+  expect_length(find_texts(margin$calls, c("Success", "Failure")), 0L)
+
+  # under class shading, the class legend instead, centered as well
+  class <- read_boundaries(fit, sets, resolution = 20, shade = "class")
+  expect_length(find_calls(class$calls, "C_raster"), 2L)
+  expect_length(find_texts(class$calls, "Boundary"), 0L)
+  legend <- find_texts(class$calls, c("Success", "Failure"))
+  expect_length(legend, 1L)
+
+  # the key is placed in lines read off mai / mar, so the margins the device
+  # had must not move it: a top margin of 0 left it nowhere
+  draw_on_zero_top <- function(...) {
+    record_calls(
+      {
+        graphics::par(mar = c(4, 4, 0, 1))
+        tutplot_boundaries(fit, sets, resolution = 20, ...)
+      },
+      width = 6.94,
+      height = 3.66,
+      pointsize = tutplot_opts$pointsize
+    )$calls
+  }
+  expect_identical(find_calls(draw_on_zero_top(), "C_raster")[[3]], bar)
+  expect_identical(
+    find_texts(draw_on_zero_top(shade = "class"), c("Success", "Failure")),
+    legend
+  )
+
+  # without the bar, no key at all
+  bare <- read_boundaries(fit, sets, resolution = 20, add_colorbar = FALSE)
+  expect_length(find_calls(bare$calls, "C_raster"), 2L)
+  expect_length(find_calls(bare$calls, "C_text"), 0L)
+})
+
+test_that("file = writes one PDF page and leaves no device open", {
+  grDevices::graphics.off()
+  f <- tempfile(fileext = ".pdf")
+  on.exit(unlink(f), add = TRUE)
+  value <- tutplot_boundaries(
+    fit_paper_stump(),
+    list(altmext_splits$train, altmext_splits$test),
+    resolution = 20,
+    file = f
+  )
+  expect_null(grDevices::dev.list())
+  expect_true(file.exists(f))
+  pdf_text <- readLines(f, warn = FALSE, skipNul = TRUE)
+  pages <- grepl("/Type /Page\\b(?!s)", pdf_text, perl = TRUE, useBytes = TRUE)
+  expect_identical(sum(pages), 1L)
+  # the default size: the text width, 3.66 inches high, in whole points
+  size <- grepl(
+    "/MediaBox [0 0 499 263]",
+    pdf_text,
+    fixed = TRUE,
+    useBytes = TRUE
+  )
+  expect_true(any(size))
+  expect_identical(value$n_points, c(141L, 31L))
+})
+
+test_that("tutplot_boundaries() restores the graphical parameters", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  # the plot region of a plain plot() in a new layout, after `draw` ran on a
+  # device with margins of its own
+  place_next <- function(draw) {
+    grDevices::pdf(NULL, width = 6.94, height = 3.66)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    graphics::par(mar = c(3, 3, 2, 1))
+    graphics::plot(1:3)
+    before <- graphics::par(c("mar", "plt", "mfrow", "xpd", "cex", "new"))
+    draw()
+    after <- graphics::par(c("mar", "plt", "mfrow", "xpd", "cex", "new"))
+    expect_identical(after, before)
+    # a region left set by plt would keep its fraction in the smaller cell
+    graphics::par(mfrow = c(1, 2))
+    graphics::plot(1:3)
+    graphics::par("plt")
+  }
+  expect_identical(
+    place_next(\() {
+      tutplot_boundaries(fit_paper_stump(), sets, resolution = 20)
+    }),
+    place_next(\() NULL)
+  )
+
+  # in a layout, the figure fills one cell and the next call the next
+  grDevices::pdf(NULL, width = 6.94, height = 7.32)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  graphics::par(mfrow = c(2, 1))
+  tutplot_boundaries(fit_paper_stump(), sets, resolution = 20)
+  expect_equal(graphics::par("mfg"), c(1, 1, 2, 1))
+  tutplot_boundaries(fit_paper_stump(), sets, resolution = 20)
+  expect_equal(graphics::par("mfg"), c(2, 1, 2, 1))
+  expect_equal(graphics::par("mfrow"), c(2, 1))
 })
