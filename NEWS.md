@@ -88,8 +88,9 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
   `tutplot_boundaries()` draws the boundary of one fit over two or more data
   sets, such as the training and the test set, in panels side by side that
   share the axes and one key. In both, `xticks` and `yticks` place the
-  ticks. `viridis_tree()` colors an rpart tree for
-  `rpart.plot::rpart.plot()`.
+  ticks. With `ylim`, `tutplot_logocv()` draws the estimates with and
+  without bootstrap bands on one scale. `viridis_tree()` colors an rpart
+  tree for `rpart.plot::rpart.plot()`.
 
 * The figures print at the size they are drawn. `tutplot_opts` holds the
   manuscript's column width, 3.345 inches, and text width, 6.94 inches, so

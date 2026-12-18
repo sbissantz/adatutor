@@ -1,8 +1,17 @@
 #' Prepare the per-project figure, checking the arguments on the way
 #'
+#' @param ylim The range of values to show, or `NULL` to fit it to the values.
 #' @return The pieces draw_logo_cv() takes, and in `facts`, what it returns.
 #' @noRd
-prepare_logo_cv <- function(x, metric, levels, baseline, ylab, add_keys) {
+prepare_logo_cv <- function(
+  x,
+  metric,
+  levels,
+  baseline,
+  ylab,
+  add_keys,
+  ylim = NULL
+) {
   # callers run it before par() or pdf(), so a bad argument opens no device
 
   # a factor would pick the bands' column by its code
@@ -16,11 +25,31 @@ prepare_logo_cv <- function(x, metric, levels, baseline, ylab, add_keys) {
   reference <- find_reference(metric, baseline, estimates$base_rate)
 
   values <- c(estimates$estimate, unlist(bands), reference$values)
-  data_range <- range(values, na.rm = TRUE)
-  padding <- max(diff(data_range), 0.05) * 0.14
-  ylim <- c(data_range[1] - padding, data_range[2] + padding * 2)
-  if (!all(is.finite(ylim))) {
-    stop("need finite 'ylim' values", call. = FALSE)
+  if (is.null(ylim)) {
+    data_range <- range(values, na.rm = TRUE)
+    padding <- max(diff(data_range), 0.05) * 0.14
+    ylim <- c(data_range[1] - padding, data_range[2] + padding * 2)
+    if (!all(is.finite(ylim))) {
+      stop("need finite 'ylim' values", call. = FALSE)
+    }
+    tick_range <- ylim
+    label_height <- data_range[2] + padding * 1.5
+  } else {
+    if (any(values < ylim[1] | values > ylim[2], na.rm = TRUE)) {
+      stop(
+        "`ylim` must include every value the figure draws, from ",
+        format(min(values, na.rm = TRUE), digits = 3),
+        " to ",
+        format(max(values, na.rm = TRUE), digits = 3),
+        ".",
+        call. = FALSE
+      )
+    }
+    # shares of `ylim`, not of the data, so two figures with the same `ylim`
+    # share the axis and the height of the n labels
+    tick_range <- ylim
+    label_height <- ylim[2] + 0.12 * diff(ylim)
+    ylim <- ylim + c(-0.04, 0.2) * diff(ylim)
   }
 
   # ticks only where the metric can go: the headroom for the n labels is not
@@ -51,9 +80,9 @@ prepare_logo_cv <- function(x, metric, levels, baseline, ylab, add_keys) {
     levels = levels,
     bands = bands,
     reference = reference,
-    data_range = data_range,
-    padding = padding,
     ylim = ylim,
+    tick_range = tick_range,
+    label_height = label_height,
     ylab = ylab,
     bounds = bounds,
     key_bands = key_bands,
@@ -76,9 +105,8 @@ draw_logo_cv <- function(
   levels <- figure$levels
   bands <- figure$bands
   reference <- figure$reference
-  data_range <- figure$data_range
-  padding <- figure$padding
   ylim <- figure$ylim
+  tick_range <- figure$tick_range
   bounds <- figure$bounds
   n_projects <- nrow(estimates)
   positions <- seq_len(n_projects)
@@ -102,7 +130,8 @@ draw_logo_cv <- function(
   graphics::axis(
     2,
     at = ticks[
-      ticks >= max(ylim[1], bounds[1]) & ticks <= min(ylim[2], bounds[2])
+      ticks >= max(tick_range[1], bounds[1]) &
+        ticks <= min(tick_range[2], bounds[2])
     ]
   )
 
@@ -166,7 +195,7 @@ draw_logo_cv <- function(
   }
   graphics::text(
     positions,
-    data_range[2] + padding * 1.5,
+    figure$label_height,
     n_labels,
     cex = tutplot_opts$cex_note,
     col = "gray30"

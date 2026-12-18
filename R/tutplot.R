@@ -37,7 +37,12 @@
 #' @param lty The line types. `tutplot_modelweight()` recycles them over the
 #'   curves.
 #' @param ylim The vertical range. For `tutplot_weightupdate()`, `NULL` runs
-#'   from 0 to 15 percent above the largest weight.
+#'   from 0 to 15 percent above the largest weight. For `tutplot_logocv()`,
+#'   the range of values to show, such as `c(0, 1)`. It must include every
+#'   estimate, band and reference line. The figure adds a margin below and the
+#'   row of project sizes above, so two figures with the same `ylim` share
+#'   their axis and the height of that row. `NULL` fits the range to the
+#'   values drawn.
 #' @param eta The learning rates, one curve each.
 #' @param from Where performance starts. 0.5 is chance.
 #' @param marked_perf A performance to mark on the figure. Must be at least
@@ -998,6 +1003,7 @@ tutplot_logocv <- function(
   metric = "auroc",
   bands = c(0.50, 0.80, 0.95),
   ylab = label_metric(metric),
+  ylim = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
   height = tutplot_opts$col[["height"]],
@@ -1006,8 +1012,10 @@ tutplot_logocv <- function(
   if (!inherits(res, "logo_cv")) {
     stop("`res` must be a result of logo_cv().", call. = FALSE)
   }
-  # before the bootstrap, so a misspelled metric costs no resampling
+  # before the bootstrap, so a misspelled metric or bad limits cost no
+  # resampling
   read_metric_rows(res, metric)
+  check_limits(ylim)
   if (!bootstrap) {
     res$ci <- NULL
   } else if (is.null(res$ci)) {
@@ -1022,7 +1030,8 @@ tutplot_logocv <- function(
     levels = bands,
     baseline = "auto",
     ylab = ylab,
-    add_keys = FALSE
+    add_keys = FALSE,
+    ylim = ylim
   )
 
   if (!is.null(file)) {

@@ -86,6 +86,7 @@ tutplot_logocv(
   metric = "auroc",
   bands = c(0.5, 0.8, 0.95),
   ylab = label_metric(metric),
+  ylim = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
   height = tutplot_opts$col[["height"]],
@@ -137,7 +138,12 @@ the model weight of a first boosting round on the training set of
 curves.}
 
 \item{ylim}{The vertical range. For \code{tutplot_weightupdate()}, \code{NULL} runs
-from 0 to 15 percent above the largest weight.}
+from 0 to 15 percent above the largest weight. For \code{tutplot_logocv()},
+the range of values to show, such as \code{c(0, 1)}. It must include every
+estimate, band and reference line. The figure adds a margin below and the
+row of project sizes above, so two figures with the same \code{ylim} share
+their axis and the height of that row. \code{NULL} fits the range to the
+values drawn.}
 
 \item{eta}{The learning rates, one curve each.}
 

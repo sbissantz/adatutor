@@ -1994,7 +1994,10 @@ test_that("tutplot_logocv() checks its arguments before it opens a device", {
     "no bands" = list(bands = numeric(0)),
     # do.call() puts the name into the call, so the lookup fails when the
     # label is first used, as a typo in a script would
-    "a label that does not exist" = list(ylab = quote(label_not_defined))
+    "a label that does not exist" = list(ylab = quote(label_not_defined)),
+    "limits the wrong way round" = list(ylim = c(1, 0)),
+    # the chance line at 0.5 lies below them
+    "limits that leave out a value" = list(ylim = c(0.6, 1))
   )
   for (case in names(bad)) {
     for (file in list(NULL, "figure.pdf")) {
@@ -2044,6 +2047,63 @@ test_that("tutplot_logocv() rejects an unknown metric before it resamples", {
     "no estimates for metric `aurco`"
   )
   expect_false(resampled)
+})
+
+test_that("tutplot_logocv() checks `ylim` before it resamples", {
+  res <- logocv_res()
+  resampled <- FALSE
+  local_mocked_bindings(
+    bootstrap.logo_cv = function(x, ...) {
+      resampled <<- TRUE
+      x
+    }
+  )
+
+  for (ylim in list(c(1, 0), 1, c(0, NA), c("0", "1"))) {
+    expect_error(
+      tutplot_logocv(res, ylim = ylim),
+      "`ylim` must be two finite numbers in increasing order",
+      label = deparse1(ylim)
+    )
+  }
+  expect_false(resampled)
+  # the chance line at 0.5 lies below the limits
+  expect_error(
+    tutplot_logocv(res, bootstrap = FALSE, ylim = c(0.6, 1)),
+    "`ylim` must include every value the figure draws"
+  )
+})
+
+test_that("tutplot_logocv(ylim) puts estimates and bands on one scale", {
+  set.seed(1)
+  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 50))
+  # the panel's limits, the height of the n labels and the ticks of the y-axis
+  read_scale <- function(expr) {
+    calls <- record_calls(expr)$calls
+    ticks <- Filter(
+      \(call) identical(call[[2]], 2) && !is.null(call[[3]]),
+      find_calls(calls, "C_axis")
+    )
+    list(
+      limits = find_calls(calls, "C_plot_window")[[1]][[3]],
+      label_height = unique(find_calls(calls, "C_text")[[1]][[2]]$y),
+      ticks = ticks[[1]][[3]]
+    )
+  }
+
+  dots <- read_scale(tutplot_logocv(boot, bootstrap = FALSE, ylim = c(0, 1)))
+  bands <- read_scale(tutplot_logocv(boot, ylim = c(0, 1)))
+  expect_identical(dots, bands)
+  expect_equal(dots$limits, c(-0.04, 1.2))
+  expect_equal(dots$label_height, 1.12)
+  # no tick in the row of n labels
+  expect_equal(dots$ticks, seq(0, 1, 0.2))
+
+  # without `ylim`, each figure fits its own values
+  expect_false(identical(
+    read_scale(tutplot_logocv(boot, bootstrap = FALSE)),
+    read_scale(tutplot_logocv(boot))
+  ))
 })
 
 test_that("tutplot_logocv() and plot() draw on the caller's device", {
