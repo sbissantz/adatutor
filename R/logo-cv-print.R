@@ -138,7 +138,7 @@ summary.logo_cv <- function(object, metric = "auroc", sort_by = NULL, ...) {
 #' Add `lower`, the mean minus the SD, right after `sd`
 #' @noRd
 add_lower <- function(out) {
-  # shared by both summary() methods, so their columns match
+  # shared by the summary() methods, so their columns match
   out$lower <- out$mean - out$sd
   columns <- setdiff(names(out), "lower")
   out[append(columns, "lower", after = match("sd", columns))]
@@ -147,7 +147,7 @@ add_lower <- function(out) {
 #' Sort a summary's rows highest first by the columns in `sort_by`
 #' @noRd
 sort_summary <- function(out, sort_by) {
-  # shared by both summary() methods, so they rank alike
+  # shared by the summary() methods, so they rank alike
   if (
     !is.character(sort_by) ||
       length(sort_by) == 0L ||

@@ -94,12 +94,24 @@ prepare_logo_cv <- function(
 #' Draw the per-project estimates and bands; return what was drawn
 #'
 #' @param figure The output of prepare_logo_cv().
+#' @param mark_mean Whether to draw the mean of the finite estimates as a
+#'   thin, light dashed line.
+#' @param colors One color per row of `figure$estimates`, or `NULL` to color
+#'   each project by its name.
+#' @param padj Passed to the x-axis labels; 0.5 centers labels of two lines.
+#' @param keep_labels Whether to draw each x-axis label in its own call, so
+#'   that axis() leaves none out. Labels too wide for their space then
+#'   overlap instead of going missing.
 #' @noRd
 draw_logo_cv <- function(
   figure,
   main = NULL,
   label_project = identity,
-  italic_n = FALSE
+  italic_n = FALSE,
+  mark_mean = FALSE,
+  colors = NULL,
+  padj = NA,
+  keep_labels = FALSE
 ) {
   estimates <- figure$estimates
   levels <- figure$levels
@@ -111,8 +123,10 @@ draw_logo_cv <- function(
   n_projects <- nrow(estimates)
   positions <- seq_len(n_projects)
 
-  # by name, so a project has the color tutplot_logoscheme() gives it
-  colors <- unname(color_projects(estimates$project)[estimates$project])
+  if (is.null(colors)) {
+    # by name, so a project has the color tutplot_logoscheme() gives it
+    colors <- unname(color_projects(estimates$project)[estimates$project])
+  }
 
   graphics::plot(
     NULL,
@@ -124,7 +138,22 @@ draw_logo_cv <- function(
     ylab = figure$ylab,
     main = main
   )
-  graphics::axis(1, at = positions, labels = label_project(estimates$project))
+  if (keep_labels) {
+    # axis() leaves out a label that comes within the width of an "m" of the
+    # one before; alone in its call, a label has none before it
+    labels <- label_project(estimates$project)
+    graphics::axis(1, at = positions, labels = FALSE)
+    for (i in positions) {
+      graphics::axis(1, at = i, labels = labels[i], tick = FALSE, padj = padj)
+    }
+  } else {
+    graphics::axis(
+      1,
+      at = positions,
+      labels = label_project(estimates$project),
+      padj = padj
+    )
+  }
   # round: pretty() returns 1 as 1.0000000000000002, which the filter drops
   ticks <- round(pretty(ylim), 10)
   graphics::axis(
@@ -144,6 +173,21 @@ draw_logo_cv <- function(
       col = "gray55",
       lty = 2,
       lwd = 2
+    )
+  }
+
+  # each project counts once; NaN, and so no line, when no estimate is finite
+  mean_estimate <- mean(estimates$estimate[is.finite(estimates$estimate)])
+  # one segment per project, like the reference line; under the bands and dots
+  if (mark_mean && is.finite(mean_estimate)) {
+    graphics::segments(
+      positions - 0.42,
+      mean_estimate,
+      positions + 0.42,
+      mean_estimate,
+      col = "gray75",
+      lty = 2,
+      lwd = 1.2
     )
   }
 
