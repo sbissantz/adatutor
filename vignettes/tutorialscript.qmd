@@ -922,13 +922,13 @@ spc <- mean(y_prd_cls[y_tst == "failure"] == -1)
 (sns + spc) / 2
 auroc(y_tst, y_prd_cls)
 
-# AUROC (all thresholds)
-auroc(y_tst, y_prd_mgn)
-
-# AUROC by hand: success above failure?
+# Handcrafted AUROC
 mgn_scs <- y_prd_mgn[y_tst == "success"]
 mgn_flr <- y_prd_mgn[y_tst == "failure"]
 mean(outer(mgn_scs, mgn_flr, ">"))
+
+# Shorthand
+auroc(y_tst, y_prd_mgn)
 ```
 
 #### Listing 36
@@ -1031,39 +1031,85 @@ all.equal(
 The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it.
 
 ```{r logo-cv-estimates-figure}
-# Six estimates on the AUROC scale from 0 to 1
-tutplot_logocv(ada_logo, bootstrap = FALSE, ylim = c(0, 1))
+# Six estimates on the AUROC scale from 0 to 1, with their mean
+tutplot_logocv(ada_logo, bootstrap = FALSE, ylim = c(0, 1), mark_mean = TRUE)
 ```
 
-## Bootstrap Intervals per Project
+## Excursion: Beyond Projects as Groups
 
 #### Listing 39
 
-Bootstrap the area under the receiver operating characteristic curve of one held-out project.
+Run a five-fold cross-validation.
 
-```{r bootstrap}
-# Resample held-out EERP study effects
+```{r folds-random}
+# Fold numbers, one per row
+fld_num <- rep(1:5, length.out = nrow(df_noholz))
+# Shuffle fold numbers
 set.seed(112)
-eerp <- scrs$eerp
-auroc_boot <- replicate(1000, {
-  rws <- sample(nrow(eerp), replace = TRUE)
-  auroc(eerp$actual[rws], eerp$score[rws])
-})
-
-# Count one-class draws
-sum(is.na(auroc_boot))
-# 95% bootstrap interval
-quantile(auroc_boot, c(0.025, 0.975), na.rm = TRUE)
+df_noholz$fold <- sample(fld_num)
+# Hold each fold out once
+logo_cv(ada_fit, data = df_noholz, group = "fold")
 ```
 
 #### Listing 40
+
+Run a Monte Carlo cross-validation.
+
+```{r monte-carlo-repeat}
+# AUROC per split
+auroc_mc <- numeric(100)
+# Size of the test part (30%)
+n_tst <- round(0.3 * nrow(df_noholz))
+set.seed(112)
+for (r in seq_along(auroc_mc)) {
+  # Draw the test part at random
+  df_noholz$part <- "train"
+  tst_idx <- sample(nrow(df_noholz), n_tst)
+  df_noholz$part[tst_idx] <- "test"
+  # Hold out the test part only
+  ada_mc <- logo_cv(
+    ada_fit,
+    data = df_noholz,
+    group = "part",
+    holdout = "test",
+    verbose = FALSE
+  )
+  auroc_mc[r] <- ada_mc$estimates[1, "test", "auroc"]
+}
+# Median and middle 95% of the AUROCs
+quantile(auroc_mc, c(0.025, 0.5, 0.975))
+```
+
+## Bootstrap Intervals
+
+#### Listing 41
+
+Bootstrap the area under the receiver operating characteristic curve of one held-out project, stratified by the outcome.
+
+```{r bootstrap}
+# Held-out EERP study effects
+eerp <- scrs$eerp
+# Partition rows based on outcome
+rws_splt <- split(seq_len(nrow(eerp)), eerp$actual)
+# Resample within each partition
+set.seed(112)
+auroc_boot <- replicate(1000, {
+  rws_smpl <- lapply(rws_splt, \(set) sample(set, replace = TRUE))
+  rws <- unlist(rws_smpl)
+  auroc(eerp$actual[rws], eerp$score[rws])
+})
+# 95% bootstrap interval
+quantile(auroc_boot, c(0.025, 0.975))
+```
+
+#### Listing 42
 
 Bootstrap every held-out project with the adatutor package.
 
 ```{r bootstrap-pkg}
 # Bootstrap every held-out project
 set.seed(112)
-ada_boot <- bootstrap(ada_logo, n_resample = 1000)
+ada_boot <- bootstrap(ada_logo, n_resample = 1000, stratified = TRUE)
 plot(ada_boot)
 ```
 
@@ -1072,87 +1118,15 @@ plot(ada_boot)
 The estimates of Figure 11 with their bootstrap intervals, on the same scale.
 
 ```{r bootstrap-figure}
-# Six estimates with their bands, on the scale of Figure 11
-tutplot_logocv(ada_boot, ylim = c(0, 1))
-```
-
-## Beyond Projects as Groups
-
-#### Listing 41
-
-Draw five folds at random, as a column of the data.
-
-```{r folds-random}
-# Random fold numbers 1 to 5
-set.seed(112)
-fld_num <- rep(1:5, length.out = nrow(df_noholz))
-df_noholz$fold <- sample(fld_num)
-```
-
-#### Listing 42
-
-Score the folds in one call with the adatutor package (about half a minute).
-
-```{r folds-random-pkg}
-# Hold each fold out once
-logo_cv(ada_fit, data = df_noholz, group = "fold")
-```
-
-#### Listing 43
-
-Draw one 70/30 split at random, as a column with two levels.
-
-```{r monte-carlo}
-# One random draw
-set.seed(112)
-df_noholz$part <- "train"
-# 30% as test part
-n_tst <- round(0.3 * nrow(df_noholz))
-tst_idx <- sample(nrow(df_noholz), n_tst)
-df_noholz$part[tst_idx] <- "test"
-```
-
-#### Listing 44
-
-Score the split in one call with the adatutor package.
-
-```{r monte-carlo-pkg}
-# Train on 70%, score 30%
-ada_mc <- logo_cv(ada_fit, data = df_noholz, group = "part")
-ada_mc$estimates[1, "test", "auroc"]
-```
-
-#### Listing 45
-
-Repeat the draw 100 times, score the test part each time, and summarize the 100 estimates (about six minutes).
-
-```{r monte-carlo-repeat}
-# 100 draws
-set.seed(112)
-auroc_mc <- numeric(100)
-n_tst <- round(0.3 * nrow(df_noholz))
-for (r in seq_len(100)) {
-  df_noholz$part <- "train"
-  tst_idx <- sample(nrow(df_noholz), n_tst)
-  df_noholz$part[tst_idx] <- "test"
-  ada_mc <- logo_cv(
-    ada_fit,
-    data = df_noholz,
-    group = "part",
-    holdout = "test"
-  )
-  auroc_mc[r] <- ada_mc$estimates[1, "test", "auroc"]
-}
-quantile(auroc_mc, c(0.025, 0.5, 0.975))
-
-# Remove fold and part columns
-df_noholz$fold <- NULL
-df_noholz$part <- NULL
+# Six estimates with their bars and their mean, on the scale of Figure 11
+tutplot_logocv(ada_boot, ylim = c(0, 1), mark_mean = TRUE)
 ```
 
 # Module 7: Hyperparameter Optimization
 
-#### Listing 46
+## Full Grid Search
+
+#### Listing 43
 
 Define a hyperparameter grid.
 
@@ -1171,7 +1145,7 @@ ada_grd[prj_nms] <- NA_real_
 ada_grd$runtime <- NA_real_
 ```
 
-#### Listing 47
+#### Listing 44
 
 Score every setting of the grid by leave-one-group-out cross-validation (under 5 minutes).
 
@@ -1202,7 +1176,8 @@ for (i in seq_len(n_stg)) {
       )
   })
   # AUROC per project and run time
-  ada_grd[i, prj_nms] <- logo_i$estimates[1, prj_nms, "auroc"]
+  ada_grd[i, prj_nms] <-
+    logo_i$estimates[1, prj_nms, "auroc"]
   ada_grd$runtime[i] <- rntm[["elapsed"]]
 }
 
@@ -1216,7 +1191,43 @@ ada_grd$lower <- ada_grd$mean - ada_grd$sd
 round(ada_grd[order(-ada_grd$lower), ], 2)
 ```
 
-#### Listing 48
+#### Figure 13
+
+The AUROC of the top setting of Listing 44 in leave-one-group-out cross-validation, with bootstrap intervals in the same form as Figure 12.
+
+```{r logo-cv-grid-figure}
+# Top setting of the grid
+ada_grd_top <- ada_grd[which.max(ada_grd$lower), ]
+
+# One LOGO-CV with the top setting (about 1 minute)
+ada_grd_top_logo <- rpart::rpart(
+  replicate ~ .,
+  data = df_noholz[, voi_nms],
+  method = "class",
+  maxdepth = ada_grd_top$depth,
+  parms = list(split = "gini"),
+  model = TRUE
+) |>
+  adaboost(
+    n_iter = ada_grd_top$n_iter,
+    eta = ada_grd_top$eta,
+    verbose = FALSE
+  ) |>
+  logo_cv(data = df_noholz, group = "pid")
+
+# Bootstrap the six estimates
+set.seed(112)
+ada_grd_top_boot <- bootstrap(
+  ada_grd_top_logo,
+  n_resample = 1000,
+  stratified = TRUE
+)
+
+# Six estimates with their bars and their mean, on the scale of Figure 12
+tutplot_logocv(ada_grd_top_boot, ylim = c(0, 1), mark_mean = TRUE)
+```
+
+#### Listing 45
 
 Score the same grid with the adatutor package on four cores (under a minute).
 
@@ -1231,36 +1242,42 @@ ada_tune <- tune_logo_cv(
 )
 
 # Verification
-auroc_pkg <- ada_tune$estimates[, prj_nms, "auroc"]
-all.equal(unname(auroc_pkg), unname(auroc_prj))
+auroc_pkg <-
+  ada_tune$estimates[, prj_nms, "auroc"]
+all.equal(
+  unname(auroc_pkg),
+  unname(auroc_prj)
+)
 ```
 
 ## Random Search
 
-#### Listing 49
+#### Listing 46
 
-Draw eight settings at random from the grid.
+Draw 18 settings at random from the ranges of the grid and evaluate them with the adatutor package on four cores (under a minute).
 
 ```{r random-search}
-# Draw eight settings from the grid
+# Reproducibility
 set.seed(112)
-smpl_rnd <- sample(nrow(ada_grd), 8)
-ada_grd_rnd <- ada_grd[
-  smpl_rnd,
-  c("depth", "n_iter", "eta")
-]
-```
+# Draw 18 settings
+ada_rnd <- data.frame(
+  # Tree depth 1, 2, or 3
+  depth = sample(
+    1:3,
+    n_stg,
+    replace = TRUE
+  ),
+  # 10 to 1,000 trees, log scale
+  n_iter = round(10^runif(n_stg, 1, 3)),
+  # Learning rate 0.1 to 1, log scale
+  eta = round(10^runif(n_stg, -1, 0), 2)
+)
 
-#### Listing 50
-
-Score the drawn settings in one call with the adatutor package on four cores (about half a minute).
-
-```{r random-search-pkg}
-# Faster results on four cores
+# Evaluate on four cores
 rntm_rnd <- system.time({
   ada_tune_rnd <- tune_logo_cv(
     ada_fit,
-    ada_grd_rnd,
+    ada_rnd,
     data = df_noholz,
     group = "pid",
     cores = 4
@@ -1269,14 +1286,18 @@ rntm_rnd <- system.time({
 rntm_rnd[["elapsed"]]
 
 # Summarize results
-summary(ada_tune_rnd, metric = "auroc")
+summary(
+  ada_tune_rnd,
+  metric = "auroc",
+  sort_by = "lower"
+)
 ```
 
 ## A Larger Grid
 
-#### Listing 51
+#### Listing 47
 
-Load the shipped search of the full grid, rank its settings, and choose one (0 minutes).
+Load the shipped search of the larger grid, sort its settings, and select one (0 minutes).
 
 ```{r grid-search-load}
 # Shipped grid search
@@ -1294,13 +1315,42 @@ ada_top <- hypergrid |>
   )
 round(ada_top, 3)
 
-# Chosen setting
+# Selected setting
 ada_bst <- ada_top[1, ]
+```
+
+#### Figure 14
+
+The AUROC of the optimized ensemble in leave-one-group-out cross-validation, with bootstrap intervals in the same form as Figure 12.
+
+```{r logo-cv-optimized-figure}
+# The selected setting, cross-validated on the six projects (about 1 minute)
+ada_bst_logo <- rpart::rpart(
+  replicate ~ .,
+  data = df_noholz[, voi_nms],
+  method = "class",
+  maxdepth = ada_bst$depth,
+  parms = list(split = "gini"),
+  model = TRUE
+) |>
+  adaboost(
+    n_iter = ada_bst$n_iter,
+    eta = ada_bst$eta,
+    verbose = FALSE
+  ) |>
+  logo_cv(data = df_noholz, group = "pid")
+
+# Bootstrap the six estimates
+set.seed(112)
+ada_bst_boot <- bootstrap(ada_bst_logo, n_resample = 1000, stratified = TRUE)
+
+# Six estimates with their bars and their mean, on the scale of Figure 12
+tutplot_logocv(ada_bst_boot, ylim = c(0, 1), mark_mean = TRUE)
 ```
 
 # Module 8: Final Test and Benchmarks
 
-#### Listing 52
+#### Listing 48
 
 Refit the chosen setting on the six tuning projects and test it once on HOLZ.
 
@@ -1334,7 +1384,7 @@ auroc_fnl <- auroc(df_holz[, y_nm], y_prd_mgn_fnl)
 auroc_fnl
 ```
 
-#### Listing 53
+#### Listing 49
 
 Run the same final test with the adatutor package.
 
@@ -1351,32 +1401,49 @@ ada_holz <- logo_cv(
 all.equal(ada_holz$estimates[1, "holz", "auroc"], auroc_fnl)
 ```
 
-#### Listing 54
+#### Listing 50
 
 Bootstrap the final test on HOLZ with the adatutor package.
 
 ```{r final-test-bootstrap-pkg}
 # Resample HOLZ's study effects
 set.seed(112)
-bootstrap(ada_holz, n_resample = 1000)
+bootstrap(ada_holz, n_resample = 1000, stratified = TRUE)
 ```
 
 ## Benchmarks
 
-#### Listing 55
+#### Listing 51
 
-Load the shipped benchmark results (0 minutes).
+Load the shipped benchmark results and sort the models by their lower AUROC (0 minutes).
 
 ```{r benchmark-load}
 # Shipped benchmark
 data(benchmark)
-print(benchmark$auroc, digits = 2, row.names = FALSE)
+
+# Models sorted by their lower AUROC
+bmk_auroc <- benchmark |>
+  summary(
+    metric = "auroc",
+    sort_by = "lower"
+  )
+round(bmk_auroc, 2)
 
 # Each model's settings
 attr(benchmark, "settings")
 ```
 
-#### Listing 56
+#### Figure 15
+
+The AUROC of the five benchmark models on HOLZ, with bootstrap intervals in the same form as Figure 12.
+
+```{r benchmark-holz-figure}
+# Five models on HOLZ with their bars, on the scale of Figure 12
+set.seed(112)
+tutplot_benchmark(benchmark)
+```
+
+#### Listing 52
 
 Choose the benchmark tree's depth, from 1 to 4, by leave-one-group-out cross-validation and the rule of Module 7.
 
@@ -1404,7 +1471,7 @@ round(tree_bst, 2)
 
 ## Nested LOGO-CV
 
-#### Listing 57
+#### Listing 53
 
 Run a nested leave-one-group-out cross-validation (about 15 minutes).
 
@@ -1467,7 +1534,7 @@ round(auroc_nst_diy, 2)
 do.call(rbind, wnrs_diy)
 ```
 
-#### Listing 58
+#### Listing 54
 
 Run the same nested cross-validation with the adatutor package on four cores (about 5 minutes).
 
@@ -1495,7 +1562,7 @@ all.equal(
 )
 ```
 
-#### Listing 59
+#### Listing 55
 
 Load the shipped nested search of the full grid (0 minutes).
 
@@ -1510,7 +1577,7 @@ summary(nested, metric = "auroc")
 
 ## Next algorithm
 
-#### Listing 60
+#### Listing 56
 
 Run the nested search of Module 9 on an XGBoost grid with the adatutor package on four cores (1 to 2 minutes).
 
@@ -1548,7 +1615,7 @@ summary(xgb_nst, metric = "auroc")
 
 ## Whole infrastructure 
 
-#### Listing 61
+#### Listing 57
 
 Search an XGBoost grid by leave-one-group-out cross-validation with tidymodels (about half a minute).
 
@@ -1598,9 +1665,9 @@ tune::collect_metrics(xgb_tune_tidy, summarize = FALSE)
 
 # Conclusion
 
-# Appendix B: Trees by Hand
+# Appendix B: Handcrafted Trees
 
-#### Listing 63
+#### Unnumbered listing
 
 Write the tree search as four functions, grow the first stump of Listing 20 and a tree of depth 3 under `D2` with them, and check both against `rpart()`.
 
@@ -1722,45 +1789,9 @@ identical(predict_tree(tree_crft, trn[, x_nms]), y_rtr_rpart)
 identical(predict_tree(tree_crft, tst[, x_nms]), y_prd_rpart)
 ```
 
-# Appendix C: The AUROC by Hand
+# Appendix C: Handcrafted Grid Search
 
-#### Listing 62
-
-Compute the area under the receiver operating characteristic curve of Listing 35 by hand, on the margin and on the class labels.
-
-```{r auroc-craft}
-# AUROC by hand, on the margin
-mgn_scs <- y_prd_mgn[y_tst == "success"]
-mgn_flr <- y_prd_mgn[y_tst == "failure"]
-mgn_diff <- outer(mgn_scs, mgn_flr, "-")
-auroc_crft <- mean((mgn_diff > 0) + 0.5 * (mgn_diff == 0))
-auroc_crft
-
-# Successes by failures
-dim(mgn_diff)
-
-# AUROC by hand, on the class labels
-cls_scs <- y_prd_cls[y_tst == "success"]
-cls_flr <- y_prd_cls[y_tst == "failure"]
-cls_diff <- outer(cls_scs, cls_flr, "-")
-auroc_cls_crft <- mean((cls_diff > 0) + 0.5 * (cls_diff == 0))
-auroc_cls_crft
-
-# Number of tied pairs
-sum(mgn_diff == 0)
-sum(cls_diff == 0)
-
-# Verification: auroc() on the margin
-all.equal(auroc_crft, auroc(y_tst, y_prd_mgn))
-
-# Verification (class labels)
-all.equal(auroc_cls_crft, (sns + spc) / 2)
-all.equal(auroc_cls_crft, auroc(y_tst, y_prd_cls))
-```
-
-# Appendix D: The Grid Search by Hand
-
-#### Listing 63
+#### Listing 58
 
 One layer out: the leave-one-group-out cross-validation of Listing 37 written out in place of `logo_cv()` (under 5 minutes).
 
@@ -1768,7 +1799,7 @@ One layer out: the leave-one-group-out cross-validation of Listing 37 written ou
 # Grid search, one layer out
 ada_grd_diy <- ada_grd[, c("depth", "n_iter", "eta")]
 ada_grd_diy[prj_nms] <- NA_real_
-# Module 7: Grid search (Listing 47)
+# Module 7: Grid search (Listing 44)
 for (i in seq_len(nrow(ada_grd_diy))) {
   # Module 6: LOGO-CV (Listing 37)
   for (rp in prj_nms) {
@@ -1807,7 +1838,7 @@ for (i in seq_len(nrow(ada_grd_diy))) {
 all.equal(ada_grd_diy[prj_nms], ada_grd[prj_nms])
 ```
 
-#### Listing 64
+#### Listing 59
 
 All layers out: the boosting rounds of Listing 25 and the margin of Listing 31 pasted in as well (under 5 minutes).
 
@@ -1815,7 +1846,7 @@ All layers out: the boosting rounds of Listing 25 and the margin of Listing 31 p
 # Grid search, all layers out
 ada_grd_crft <- ada_grd[, c("depth", "n_iter", "eta")]
 ada_grd_crft[prj_nms] <- NA_real_
-# Module 7: Grid search (Listing 47)
+# Module 7: Grid search (Listing 44)
 for (i in seq_len(nrow(ada_grd_crft))) {
   # Module 6: LOGO-CV (Listing 37)
   for (rp in prj_nms) {
@@ -1865,25 +1896,25 @@ for (i in seq_len(nrow(ada_grd_crft))) {
 all.equal(ada_grd_crft[prj_nms], ada_grd[prj_nms])
 ```
 
-# Appendix E: The Nested Search by Hand
+# Appendix D: Handcrafted Nested Search
 
-#### Listing 65
+#### Listing 60
 
-Run the same nested cross-validation with every step by hand (about 20 minutes).
+Run the same nested cross-validation with every step handcrafted (about 20 minutes).
 
 ```{r nested-search-craft}
 # Nested search, all layers out
 auroc_nst_crft <- rep(NA_real_, length(prj_nms_all))
 names(auroc_nst_crft) <- prj_nms_all
 wnrs_crft <- list()
-# Module 9: Nested LOGO-CV (Listing 57)
+# Module 9: Nested LOGO-CV (Listing 53)
 for (rp in prj_nms_all) {
   # Progress report
   cat("Held-out project:", rp, "\n")
   # Remove held-out project
   trn_cv <- df[df$pid != rp, ]
   tst_cv <- df[df$pid == rp, ]
-  # Module 7: Grid search (Listing 47)
+  # Module 7: Grid search (Listing 44)
   prj_inr <- setdiff(prj_nms_all, rp)
   ada_grd_inr <- ada_grd[, c("depth", "n_iter", "eta")]
   ada_grd_inr[prj_inr] <- NA_real_
@@ -1930,14 +1961,14 @@ for (rp in prj_nms_all) {
       ada_grd_inr[[ip]][i] <- auroc(tst_inr[, y_nm], y_prd_mgn_inr)
     }
   }
-  # Module 7: Pick winner (Listing 47)
+  # Module 7: Pick winner (Listing 44)
   auroc_inr <- as.matrix(ada_grd_inr[prj_inr])
   lwr_inr <- rowMeans(auroc_inr) - apply(auroc_inr, 1, sd)
   wnrs_crft[[rp]] <- ada_grd[
     which.max(lwr_inr),
     c("depth", "n_iter", "eta")
   ]
-  # Module 8: Refit (Listing 52)
+  # Module 8: Refit (Listing 48)
   y_trn_cv <- trn_cv[, y_nm]
   m_cv <- nrow(trn_cv)
   # Module 3: Boosting (Listing 25)
