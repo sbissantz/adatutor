@@ -108,7 +108,7 @@ attr(hypergrid, "projects") <- data.frame(
 # shipped file
 class(hypergrid) <- c("hypergrid", "list")
 
-# Listing 33's settings, fitted directly, must match the tables
+# Listing 43's settings, fitted directly, must match the tables
 listing <- expand.grid(depth = 1:3, n_iter = c(10, 100, 1000), eta = c(1, 0.1))
 for (i in seq_len(nrow(listing))) {
   setting <- listing[i, ]
