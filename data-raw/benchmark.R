@@ -3,7 +3,7 @@
 ############################################
 
 # Run `pkgload::load_all()` first. About a minute on one core; needs the
-# randomForest and xgboost packages. The fits follow Listing 35 and the tree
+# randomForest and xgboost packages. The fits follow Listing 48 and the tree
 # box of Module 8 in vignettes/tutorialscript.qmd, with the same object names.
 # The box under "Where to go next" runs the nested version of the XGBoost
 # search.
@@ -35,7 +35,7 @@ auc_all$lower <- auc_all$mean - auc_all$sd
 ada_bst <- auc_all[order(-auc_all$lower), ][1, ]
 stopifnot(ada_bst$depth == 2, ada_bst$n_iter == 2000, ada_bst$eta == 0.02)
 
-# Listing 35: refit it on all six tuning projects
+# Listing 48: refit it on all six tuning projects
 h_fnl <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
@@ -212,6 +212,25 @@ attr(benchmark, "settings") <- data.frame(
   ),
   row.names = NULL
 )
+# The held-out HOLZ scores of each model, so bootstrap() needs no refit
+holz_scores <- c(
+  lapply(logo_holz, \(result) result$scores),
+  list(xgboost = xgb_holz$scores)
+)
+attr(benchmark, "scores") <- do.call(
+  rbind,
+  lapply(names(holz_scores), \(nm) {
+    held_out <- holz_scores[[nm]]
+    data.frame(
+      model = nm,
+      held_out[held_out$project == "holz", c("actual", "score")],
+      row.names = NULL
+    )
+  })
+)
+# the class gives summary() its method; set after the attributes, as in
+# data-raw/hypergrid.R
+class(benchmark) <- c("benchmark", "list")
 
 # Checks: AdaBoost's six projects are its hypergrid row; the HOLZ cells of
 # the tree, the forest, AdaBoost and XGBoost equal direct fits scored on HOLZ
@@ -254,6 +273,16 @@ direct <- c(
 )
 stored <- setNames(benchmark$auroc$holz, benchmark$auroc$model)[names(direct)]
 stopifnot(isTRUE(all.equal(direct, stored)))
+# The stored scores give back the HOLZ column
+holz_auroc <- vapply(
+  split(attr(benchmark, "scores"), attr(benchmark, "scores")$model),
+  \(held_out) auroc(held_out$actual, held_out$score),
+  numeric(1)
+)
+stopifnot(isTRUE(all.equal(
+  unname(holz_auroc[benchmark$auroc$model]),
+  benchmark$auroc$holz
+)))
 
 for (metric in c("auroc", "auprc", "bacc")) {
   cat("\n", metric, "\n")
