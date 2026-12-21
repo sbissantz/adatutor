@@ -1997,7 +1997,8 @@ test_that("tutplot_logocv() checks its arguments before it opens a device", {
     "a label that does not exist" = list(ylab = quote(label_not_defined)),
     "limits the wrong way round" = list(ylim = c(1, 0)),
     # the chance line at 0.5 lies below them
-    "limits that leave out a value" = list(ylim = c(0.6, 1))
+    "limits that leave out a value" = list(ylim = c(0.6, 1)),
+    "a mean flag that is not TRUE or FALSE" = list(mark_mean = NA)
   )
   for (case in names(bad)) {
     for (file in list(NULL, "figure.pdf")) {
@@ -2104,6 +2105,140 @@ test_that("tutplot_logocv(ylim) puts estimates and bands on one scale", {
     read_scale(tutplot_logocv(boot, bootstrap = FALSE)),
     read_scale(tutplot_logocv(boot))
   ))
+})
+
+# the dashed segments a figure draws: the reference line and, when asked, the
+# mean of the estimates
+find_dashed <- function(calls) {
+  Filter(\(call) identical(call$lty, 2), find_calls(calls, "C_segments"))
+}
+
+test_that("tutplot_logocv() draws no mean unless asked", {
+  set.seed(1)
+  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 50))
+  n_projects <- nrow(boot$projects)
+
+  for (bootstrap in c(FALSE, TRUE)) {
+    plain <- record_calls(tutplot_logocv(boot, bootstrap = bootstrap))$calls
+    unmarked <- record_calls(
+      tutplot_logocv(boot, bootstrap = bootstrap, mark_mean = FALSE)
+    )$calls
+    expect_identical(unmarked, plain, label = paste("bootstrap =", bootstrap))
+    # the reference line at 0.5 is the only dashed line
+    dashed <- find_dashed(plain)
+    expect_length(dashed, 1L)
+    expect_equal(dashed[[1]][[3]], rep(0.5, n_projects))
+  }
+  # plot() draws through the same code, and no mean either
+  expect_length(find_dashed(record_calls(plot(boot))$calls), 1L)
+})
+
+test_that("tutplot_logocv(mark_mean = TRUE) draws the mean under the dots", {
+  set.seed(1)
+  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 50))
+  n_projects <- nrow(boot$projects)
+
+  for (bootstrap in c(FALSE, TRUE)) {
+    for (ylim in list(NULL, c(0, 1))) {
+      label <- paste0("bootstrap = ", bootstrap, ", ylim = ", deparse1(ylim))
+      plain <- record_calls(
+        tutplot_logocv(boot, bootstrap = bootstrap, ylim = ylim)
+      )
+      marked <- record_calls(
+        tutplot_logocv(
+          boot,
+          bootstrap = bootstrap,
+          ylim = ylim,
+          mark_mean = TRUE
+        )
+      )
+      expect_identical(marked$value, plain$value, label = label)
+
+      # one call more, right after the reference line and so before the
+      # bands and dots, which lie on top of it
+      dashed <- which(vapply(
+        marked$calls,
+        \(call) identical(call$lty, 2),
+        logical(1)
+      ))
+      expect_length(dashed, 2L)
+      expect_identical(dashed[2], dashed[1] + 1L, label = label)
+      expect_identical(marked$calls[-dashed[2]], plain$calls, label = label)
+
+      # one segment per project, like the reference line, thinner and lighter
+      mean_line <- marked$calls[[dashed[2]]]
+      mean_estimate <- mean(plain$value$estimate)
+      expect_identical(mean_line[[1]]$name, "C_segments", label = label)
+      expect_equal(mean_line[[2]], seq_len(n_projects) - 0.42)
+      expect_equal(mean_line[[3]], mean_estimate)
+      expect_equal(mean_line[[4]], seq_len(n_projects) + 0.42)
+      expect_equal(mean_line[[5]], mean_estimate)
+      expect_identical(mean_line$col, "gray75")
+      expect_identical(mean_line$lty, 2)
+      expect_identical(mean_line$lwd, 1.2)
+
+      # on the panel, with `ylim` or without
+      limits <- find_calls(marked$calls, "C_plot_window")[[1]][[3]]
+      expect_true(
+        limits[1] < mean_estimate && mean_estimate < limits[2],
+        label = label
+      )
+    }
+  }
+})
+
+test_that("the mean leaves out missing estimates and needs one", {
+  res <- logocv_res()
+  # a project scored on one class has no AUROC
+  res$estimates[1, "ml1", "auroc"] <- NA
+  drawn <- record_calls(
+    tutplot_logocv(res, bootstrap = FALSE, mark_mean = TRUE)
+  )
+  dashed <- find_dashed(drawn$calls)
+  expect_length(dashed, 2L)
+  expect_equal(dashed[[2]][[3]], mean(drawn$value$estimate, na.rm = TRUE))
+
+  # no estimate, no mean: the reference line alone
+  res$estimates[1, , "auroc"] <- NA
+  drawn <- record_calls(
+    tutplot_logocv(res, bootstrap = FALSE, mark_mean = TRUE)
+  )
+  expect_length(find_dashed(drawn$calls), 1L)
+})
+
+test_that("the mean is drawn for a metric without a reference line", {
+  drawn <- record_calls(
+    tutplot_logocv(
+      logocv_res(),
+      bootstrap = FALSE,
+      metric = "sens",
+      mark_mean = TRUE
+    )
+  )
+  dashed <- find_dashed(drawn$calls)
+  expect_length(dashed, 1L)
+  expect_equal(dashed[[1]][[3]], mean(drawn$value$estimate, na.rm = TRUE))
+})
+
+test_that("tutplot_logocv() checks `mark_mean` before it resamples", {
+  res <- logocv_res()
+  resampled <- FALSE
+  local_mocked_bindings(
+    bootstrap.logo_cv = function(x, ...) {
+      resampled <<- TRUE
+      x
+    }
+  )
+
+  for (mark_mean in list(1, 0, NA, "yes", c(TRUE, FALSE), NULL)) {
+    expect_error(
+      tutplot_logocv(res, mark_mean = mark_mean),
+      "`mark_mean` must be `TRUE` or `FALSE`.",
+      fixed = TRUE,
+      label = deparse1(mark_mean)
+    )
+  }
+  expect_false(resampled)
 })
 
 test_that("tutplot_logocv() and plot() draw on the caller's device", {

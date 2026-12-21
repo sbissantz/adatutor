@@ -15,6 +15,8 @@
 #' * `tutplot_logoscheme()`: the leave-one-group-out cross-validation scheme.
 #' * `tutplot_logocv()`: the leave-one-group-out estimates per project, with
 #'   or without bootstrap intervals.
+#' * `tutplot_benchmark()`: the estimates of the [benchmark] models on HOLZ,
+#'   the project kept back, with or without bootstrap intervals.
 #'
 #' @param fit A classification stump from [rpart::rpart()].
 #' @param extra Node labels, passed to `rpart.plot::rpart.plot()`.
@@ -37,12 +39,12 @@
 #' @param lty The line types. `tutplot_modelweight()` recycles them over the
 #'   curves.
 #' @param ylim The vertical range. For `tutplot_weightupdate()`, `NULL` runs
-#'   from 0 to 15 percent above the largest weight. For `tutplot_logocv()`,
-#'   the range of values to show, such as `c(0, 1)`. It must include every
-#'   estimate, band and reference line. The figure adds a margin below and the
-#'   row of project sizes above, so two figures with the same `ylim` share
-#'   their axis and the height of that row. `NULL` fits the range to the
-#'   values drawn.
+#'   from 0 to 15 percent above the largest weight. For `tutplot_logocv()` and
+#'   `tutplot_benchmark()`, the range of values to show, such as `c(0, 1)`. It
+#'   must include every estimate, band and reference line. The figure adds a
+#'   margin below and the row of sizes above, so two figures with the same
+#'   `ylim` share their axis and the height of that row. `NULL` fits the range
+#'   to the values drawn.
 #' @param eta The learning rates, one curve each.
 #' @param from Where performance starts. 0.5 is chance.
 #' @param marked_perf A performance to mark on the figure. Must be at least
@@ -73,12 +75,23 @@
 #' @param bootstrap Whether to draw bootstrap intervals. `TRUE` uses the
 #'   intervals attached by [bootstrap()], or resamples when there are none;
 #'   set the seed first. These are percentile intervals within each project.
-#' @param n_resample The number of resamples per project, when `bootstrap`
-#'   has to resample.
+#'   With `TRUE`, `tutplot_benchmark()` resamples each model's HOLZ scores
+#'   within each class. That holds the class balance fixed, so it warns for a
+#'   metric whose bands come out too narrow, such as `"auprc"`.
+#' @param n_resample The number of resamples per project or model, when
+#'   `bootstrap` has to resample.
 #' @param metric The metric to show, one of the names [assess()] returns.
 #' @param bands The levels of the bootstrap bands, such as 0.95.
+#' @param x The [benchmark] data, with each model's HOLZ scores in
+#'   `attr(x, "scores")`.
+#' @param models The models to show, in drawing order, left to right, such as
+#'   `c("adaboost", "logit")`. `NULL` shows AdaBoost, XGBoost, the tree, the
+#'   random forest and the logistic regression: boosting first, then the tree,
+#'   bagging and the classic baseline.
 #' @param ylab The axis label. Defaults to a readable name for `metric`, such
 #'   as "AUROC" for `"auroc"`. A metric without one is shown as typed.
+#' @param mark_mean Whether to draw the unweighted mean of the estimates as a
+#'   thin, light dashed line. Missing estimates are left out of the mean.
 #' @param width,height,pointsize Passed to [grDevices::pdf()]; ignored when
 #'   `file` is `NULL`.
 #'
@@ -99,6 +112,8 @@
 #'   the row heights.
 #' * `tutplot_logocv()`: One row per project with its estimate, the widest
 #'   interval, and the share of resamples its bootstrap rejected.
+#' * `tutplot_benchmark()`: One row per model with its number of study
+#'   effects `n`, its estimate on HOLZ and the widest interval.
 #'
 #' @family tutorial plots
 #' @seealso [tutplot_boundary()] to draw a decision boundary.
@@ -128,6 +143,13 @@
 #' df_noholz <- altmext[altmext$pid != "holz", ]
 #' folds <- tutplot_logoscheme(df_noholz$pid)
 #' folds$n
+#'
+#' # the five benchmark models on HOLZ, from the scores stored with the data,
+#' # so no model is refitted. The bands resample: set the seed first
+#' data(benchmark)
+#' set.seed(112)
+#' holz <- tutplot_benchmark(benchmark, n_resample = 200)
+#' holz
 #'
 #' @name tutplot
 NULL
@@ -1004,6 +1026,7 @@ tutplot_logocv <- function(
   bands = c(0.50, 0.80, 0.95),
   ylab = label_metric(metric),
   ylim = NULL,
+  mark_mean = FALSE,
   file = NULL,
   width = tutplot_opts$col[["width"]],
   height = tutplot_opts$col[["height"]],
@@ -1012,10 +1035,13 @@ tutplot_logocv <- function(
   if (!inherits(res, "logo_cv")) {
     stop("`res` must be a result of logo_cv().", call. = FALSE)
   }
-  # before the bootstrap, so a misspelled metric or bad limits cost no
-  # resampling
+  # before the bootstrap, so a misspelled metric, bad limits or a bad
+  # `mark_mean` cost no resampling
   read_metric_rows(res, metric)
   check_limits(ylim)
+  if (!isTRUE(mark_mean) && !isFALSE(mark_mean)) {
+    stop("`mark_mean` must be `TRUE` or `FALSE`.", call. = FALSE)
+  }
   if (!bootstrap) {
     res$ci <- NULL
   } else if (is.null(res$ci)) {
@@ -1049,7 +1075,8 @@ tutplot_logocv <- function(
     figure,
     main = NULL,
     label_project = toupper,
-    italic_n = TRUE
+    italic_n = TRUE,
+    mark_mean = mark_mean
   )
   invisible(facts)
 }
