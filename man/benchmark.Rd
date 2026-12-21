@@ -3,10 +3,12 @@
 \docType{data}
 \name{benchmark}
 \alias{benchmark}
+\alias{summary.benchmark}
 \title{Five models benchmarked by leave-one-group-out cross-validation and on HOLZ}
 \format{
-A list of 17 data frames, one per metric of \code{\link[=assess]{assess()}}, from \code{tp}
-to \code{patk}. Each has one row per model and these columns:
+A list of class \code{benchmark} with 17 data frames, one per metric of
+\code{\link[=assess]{assess()}}, from \code{tp} to \code{patk}. Each has one row per model and these
+columns:
 \itemize{
 \item \code{model}: The model: \code{"logit"}, a logistic regression from
 \code{\link[stats:glm]{stats::glm()}}; \code{"tree"}, a classification tree from \code{\link[rpart:rpart]{rpart::rpart()}};
@@ -27,12 +29,48 @@ at 0 and probabilities at 0.5.
 \code{attr(benchmark, "projects")} gives each project's \code{n} and \code{base_rate}.
 \code{attr(benchmark, "settings")} gives each model's hyperparameters as text,
 with the columns \code{model}, \code{hyperparameter} and \code{value}.
+\code{attr(benchmark, "scores")} gives each model's scores on HOLZ, one row per
+study effect, with the columns \code{model}, \code{actual} (the observed outcome, a
+factor with the levels \code{"failure"} and \code{"success"}) and \code{score}. AdaBoost's
+scores are margins and the other four models' are predicted probabilities,
+so raw scores are not comparable across models. They give back the \code{holz}
+column of every table, so \code{\link[=bootstrap]{bootstrap()}} and \code{\link[=tutplot_benchmark]{tutplot_benchmark()}} need no
+refit.
+}
+\usage{
+\method{summary}{benchmark}(object, metric = "auroc", sort_by = "lower", ...)
+}
+\arguments{
+\item{object}{The benchmark, \code{benchmark}, or another list of class
+\code{benchmark}.}
+
+\item{metric}{The metric whose table to summarize, one of the names of
+\code{object}.}
+
+\item{sort_by}{The columns of the summary to sort by, or \code{NULL} to keep the
+order of the table. Rows go highest first on every column, and later
+columns break ties in earlier ones. Values that agree to 12 decimal
+places tie. Rows that tie on all of them keep the order of the table. A
+row with \code{NA} in a column goes last among the rows that tie on the
+earlier columns. \code{"holz"} is an error: HOLZ is the final test and takes
+no part in sorting.}
+
+\item{...}{Must be empty; any argument is an error.}
+}
+\value{
+\code{summary()} returns a data frame with one row per model, sorted by
+\code{sort_by}, and the models as row names. Its columns are the six project
+columns of the table of \code{metric}; their \code{mean}, \code{sd}, \code{lower},
+\eqn{\mathrm{mean} - \mathrm{sd}}{mean - sd}, \code{min} and \code{max}; and last
+\code{holz}. HOLZ is the final test, so it takes no part in the five
+statistics. A statistic is \code{NA} if a project is \code{NA}.
 }
 \description{
 The metrics of five models trained on the four predictors of \link{altmext}.
 Each model is scored by leave-one-group-out cross-validation on the six
 projects other than HOLZ (\code{pid == "holz"} in \link{altmext}), then trained on
-those six and scored on HOLZ.
+those six and scored on HOLZ. \code{summary()} summarizes one metric across the
+six projects and ranks the models.
 }
 \examples{
 data(benchmark)
@@ -41,17 +79,12 @@ data(benchmark)
 print(benchmark$auroc, digits = 2)
 attr(benchmark, "settings")
 
-# on the six tuning projects: the mean, the SD, the mean minus the SD and
-# the worst project
-projects <- c("eerp", "ml1", "ml2", "ml3", "rpp", "ssrp")
-x <- as.matrix(benchmark$auroc[projects])
-data.frame(
-  model = benchmark$auroc$model,
-  mean = rowMeans(x),
-  sd = apply(x, 1, sd),
-  lower = rowMeans(x) - apply(x, 1, sd),
-  min = apply(x, 1, min)
-)
+# on the six tuning projects: the mean, the SD, the mean minus the SD, the
+# worst and the best project; HOLZ last, outside the statistics
+round(summary(benchmark, metric = "auroc", sort_by = "lower"), 2)
+
+# the best worst project, ties broken by lower
+round(summary(benchmark, sort_by = c("min", "lower")), 2)
 
 }
 \seealso{
