@@ -89,8 +89,14 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
   sets, such as the training and the test set, in panels side by side that
   share the axes and one key. In both, `xticks` and `yticks` place the
   ticks. With `ylim`, `tutplot_logocv()` draws the estimates with and
-  without bootstrap bands on one scale. `viridis_tree()` colors an rpart
-  tree for `rpart.plot::rpart.plot()`.
+  without bootstrap bands on one scale. With `mark_mean = TRUE`, it also
+  draws the mean of the estimates as a lighter dashed line.
+  `viridis_tree()` colors an rpart tree for `rpart.plot::rpart.plot()`.
+
+* `tutplot_benchmark()` draws the estimates of the five `benchmark` models on
+  HOLZ with bootstrap bands, at the size and on the scale of
+  `tutplot_logocv()`. It resamples the HOLZ scores that `benchmark` now
+  keeps in `attr(benchmark, "scores")`, so no model is refitted.
 
 * The figures print at the size they are drawn. `tutplot_opts` holds the
   manuscript's column width, 3.345 inches, and text width, 6.94 inches, so
@@ -112,7 +118,10 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
   `nested` holds the nested cross-validation of that grid on all seven.
 
 * `benchmark` holds the metrics of five models, from logistic regression to
-  XGBoost, scored on six projects and on HOLZ, the project kept back.
+  XGBoost, scored on six projects and on HOLZ, the project kept back. As for
+  `hypergrid`, `summary()` gives each model's mean, SD, mean minus SD,
+  minimum and maximum across the six projects and ranks the models by them.
+  HOLZ comes last and takes no part in either.
 
 ## Minor improvements and fixes
 
@@ -121,9 +130,10 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
   It stops for a tree it cannot refit as fitted, such as one fitted with
   `weights`.
 
-* `summary()` of a `logo_cv()` result or of `hypergrid` treats values that
-  agree to 12 decimal places as tied, so floating-point noise does not
-  decide the ranking. Ties keep the grid order.
+* `summary()` of a `logo_cv()` result, of `hypergrid` or of `benchmark`
+  treats values that agree to 12 decimal places as tied, so floating-point
+  noise does not decide the ranking. Ties keep their order in the grid or
+  table.
 
 * `confusion()` and `assess()` warn when the scores look like probabilities
   but `threshold` is 0, the cutoff for margins: probabilities need 0.5.
