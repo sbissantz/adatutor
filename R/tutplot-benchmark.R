@@ -12,6 +12,7 @@ tutplot_benchmark <- function(
   models = NULL,
   ylab = label_metric(metric),
   ylim = c(0, 1),
+  mark_mean = FALSE,
   file = NULL,
   # the size of tutplot_logocv(), so both print at one scale in a column
   width = tutplot_opts$col[["width"]],
@@ -22,10 +23,9 @@ tutplot_benchmark <- function(
   scores <- read_holz_scores(x, metric)
   models <- choose_models(models, x[[metric]]$model, scores$model)
   check_bands(bands)
-  if (!isTRUE(bootstrap) && !isFALSE(bootstrap)) {
-    stop("`bootstrap` must be `TRUE` or `FALSE`.", call. = FALSE)
-  }
+  check_flag(bootstrap)
   check_limits(ylim)
+  check_flag(mark_mean)
   estimates <- estimate_holz(x, scores, models, metric)
   reference <- find_reference(metric, "auto", estimates$base_rate)
   # an estimate or reference line outside `ylim` stops before the bootstrap;
@@ -58,29 +58,35 @@ tutplot_benchmark <- function(
   on.exit(graphics::par(old_par), add = TRUE, after = FALSE)
 
   # plasma, not viridis: the models stay apart from the projects, which
-  # viridis colors in the other figures
+  # viridis colors in the other figures. By position, darkest on the left
   colors <- viridisLite::plasma(length(models), end = tutplot_opts$viridis_end)
   facts <- draw_logo_cv(
     figure,
     main = NULL,
     label_project = label_models,
     italic_n = TRUE,
+    mark_mean = mark_mean,
     colors = colors,
     padj = 0.5,
-    # at the column width, axis() would leave out XGBoost and Logistic
-    # regression, though at 8 pt no name touches its neighbor
-    keep_labels = TRUE
+    # diamonds and flat bar ends set the models apart from the projects; at
+    # these sizes, area and halo are about those of a project's dot
+    marker = 18,
+    marker_size = 1.7,
+    halo_size = 2.3,
+    line_end = "butt"
   )
   invisible(facts)
 }
 
-# boosting first, then the tree, bagging, and the classic baseline
+# the three ensembles first, then the two single models
 benchmark_labels <- c(
   adaboost = "AdaBoost",
-  xgboost = "XGBoost",
-  tree = "Tree",
-  rf = "Random\nforest",
-  logit = "Logistic\nregression"
+  # short, so it stands clear of AdaBoost at 8 pt
+  xgb = "XGB",
+  # short forms the figure caption spells out, each on one line
+  rf = "RF",
+  cart = "CART",
+  logit = "Logit"
 )
 
 #' Label the benchmark models for the x-axis
@@ -169,21 +175,6 @@ choose_models <- function(models, tabled, scored) {
     )
   }
   models
-}
-
-#' Stop unless `bands` are levels strictly between 0 and 1
-#' @noRd
-check_bands <- function(bands) {
-  valid <- is.numeric(bands) &&
-    length(bands) > 0L &&
-    !anyNA(bands) &&
-    all(bands > 0 & bands < 1)
-  if (!valid) {
-    stop(
-      "`bands` must be levels between 0 and 1, such as 0.95.",
-      call. = FALSE
-    )
-  }
 }
 
 #' Score each model on HOLZ and check the score against the metric table
@@ -319,54 +310,9 @@ prepare_benchmark <- function(
     tick_range = scale$tick_range,
     label_height = scale$label_height,
     ylab = ylab,
-    # ticks only where the metric can go; the counts have no upper bound
-    bounds = if (metric == "mcc") {
-      c(-1, 1)
-    } else if (metric %in% c("tp", "tn", "fp", "fn")) {
-      c(0, Inf)
-    } else {
-      c(0, 1)
-    },
+    bounds = find_bounds(metric),
     key_bands = FALSE,
     key_reference = FALSE,
     facts = facts
-  )
-}
-
-#' Fit the vertical scale as prepare_logo_cv() does
-#'
-#' @return The panel's `ylim`, the `tick_range` and the `label_height` of the
-#'   row of sizes.
-#' @noRd
-fit_scale <- function(values, ylim) {
-  # the rule of prepare_logo_cv(), so a figure with the same `ylim` shares
-  # the axis and the height of the n labels with the project figures
-  if (is.null(ylim)) {
-    data_range <- range(values, na.rm = TRUE)
-    padding <- max(diff(data_range), 0.05) * 0.14
-    ylim <- c(data_range[1] - padding, data_range[2] + padding * 2)
-    if (!all(is.finite(ylim))) {
-      stop("need finite 'ylim' values", call. = FALSE)
-    }
-    return(list(
-      ylim = ylim,
-      tick_range = ylim,
-      label_height = data_range[2] + padding * 1.5
-    ))
-  }
-  if (any(values < ylim[1] | values > ylim[2], na.rm = TRUE)) {
-    stop(
-      "`ylim` must include every value the figure draws, from ",
-      format(min(values, na.rm = TRUE), digits = 3),
-      " to ",
-      format(max(values, na.rm = TRUE), digits = 3),
-      ".",
-      call. = FALSE
-    )
-  }
-  list(
-    ylim = ylim + c(-0.04, 0.2) * diff(ylim),
-    tick_range = ylim,
-    label_height = ylim[2] + 0.12 * diff(ylim)
   )
 }

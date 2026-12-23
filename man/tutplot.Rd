@@ -11,6 +11,7 @@
 \alias{tutplot_importance}
 \alias{tutplot_logocv}
 \alias{tutplot_logoscheme}
+\alias{tutplot_gridscheme}
 \title{Draw figures for AdaBoost and cross-validation}
 \usage{
 tutplot_benchmark(
@@ -22,6 +23,7 @@ tutplot_benchmark(
   models = NULL,
   ylab = label_metric(metric),
   ylim = c(0, 1),
+  mark_mean = FALSE,
   file = NULL,
   width = tutplot_opts$col[["width"]],
   height = tutplot_opts$col[["height"]],
@@ -104,6 +106,7 @@ tutplot_logocv(
   ylab = label_metric(metric),
   ylim = NULL,
   mark_mean = FALSE,
+  last = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
   height = tutplot_opts$col[["height"]],
@@ -115,6 +118,21 @@ tutplot_logoscheme(
   proportional = TRUE,
   levels = NULL,
   min_height = 0.06,
+  nested = FALSE,
+  last = NULL,
+  file = NULL,
+  width = tutplot_opts$full[["width"]],
+  height = tutplot_opts$full[["height"]],
+  pointsize = tutplot_opts$pointsize
+)
+
+tutplot_gridscheme(
+  group,
+  proportional = TRUE,
+  levels = NULL,
+  min_height = 0.06,
+  n_setting = 18,
+  marked_setting = 2,
   file = NULL,
   width = tutplot_opts$full[["width"]],
   height = tutplot_opts$full[["height"]],
@@ -140,9 +158,10 @@ metric whose bands come out too narrow, such as \code{"auprc"}.}
 \item{bands}{The levels of the bootstrap bands, such as 0.95.}
 
 \item{models}{The models to show, in drawing order, left to right, such as
-\code{c("adaboost", "logit")}. \code{NULL} shows AdaBoost, XGBoost, the tree, the
-random forest and the logistic regression: boosting first, then the tree,
-bagging and the classic baseline.}
+\code{c("adaboost", "logit")}. \code{NULL} shows AdaBoost, XGBoost, the random
+forest, the tree and the logistic regression: the three ensembles first,
+then the two single models. The x-axis labels them AdaBoost, XGB, RF, CART
+and Logit. The colors run by position, darkest on the left.}
 
 \item{ylab}{The axis label. Defaults to a readable name for \code{metric}, such
 as "AUROC" for \code{"auroc"}. A metric without one is shown as typed.}
@@ -154,6 +173,9 @@ must include every estimate, band and reference line. The figure adds a
 margin below and the row of sizes above, so two figures with the same
 \code{ylim} share their axis and the height of that row. \code{NULL} fits the range
 to the values drawn.}
+
+\item{mark_mean}{Whether to draw the unweighted mean of the estimates as a
+thin, light dashed line. Missing estimates are left out of the mean.}
 
 \item{file}{A path to write a PDF to, or \code{NULL} to draw on the current
 device.}
@@ -216,8 +238,13 @@ row of \code{data} and in its row order. \code{NULL} computes them from \code{da
 
 \item{res}{A result of \code{\link[=logo_cv]{logo_cv()}}.}
 
-\item{mark_mean}{Whether to draw the unweighted mean of the estimates as a
-thin, light dashed line. Missing estimates are left out of the mean.}
+\item{last}{The project to draw last, by its name in the data, such as
+\code{"holz"}. \code{tutplot_logocv()} draws it at the far right,
+\code{tutplot_logoscheme()} as the last row and the last iteration. It gets the
+yellow at the end of the viridis scale. The other projects keep their
+order and the colors they have in a figure that leaves this project out.
+\code{NULL} keeps the usual order: alphabetical in \code{tutplot_logocv()}, that of
+\code{levels} in \code{tutplot_logoscheme()}.}
 
 \item{group}{One project label per row, such as the values of the \code{group}
 column in \code{\link[=logo_cv]{logo_cv()}}.}
@@ -231,6 +258,20 @@ in a factor's level order or the order of first appearance.}
 
 \item{min_height}{The smallest share of the height a project gets when
 \code{proportional = TRUE}. 0 gives exact proportions.}
+
+\item{nested}{Whether to draw the scheme of nested cross-validation. Each
+iteration then shows its inner leave-one-group-out cross-validation as
+small boxes, in place of the training boxes: one narrow column per fold,
+with the project held out in that fold in a stronger color. The folds stand
+for one pass of the inner search, which repeats them for every setting it
+tries. This needs at least three projects.}
+
+\item{n_setting}{The number of settings in the grid, 5 or more. The figure
+draws the first three and the last, with dots for those in between.}
+
+\item{marked_setting}{The setting to mark as the top one, by its number. It
+must be one of the settings drawn. The mark is an example: the figure does
+not compare the settings.}
 }
 \value{
 Invisibly, the values behind the figure. Variables and projects
@@ -249,6 +290,8 @@ ticks were drawn.
 \item \code{tutplot_importance()}: The rows it drew, most important first.
 \item \code{tutplot_logoscheme()}: The project sizes, their count, the order and
 the row heights.
+\item \code{tutplot_gridscheme()}: The same four, the settings drawn and the marked
+one.
 \item \code{tutplot_logocv()}: One row per project with its estimate, the widest
 interval, and the share of resamples its bootstrap rejected.
 \item \code{tutplot_benchmark()}: One row per model with its number of study
@@ -270,7 +313,13 @@ performance.
 Both dots of a point are filled with the color of its observed class.
 \item \code{tutplot_importance()}: the relative importance of each predictor, as a
 lollipop chart.
-\item \code{tutplot_logoscheme()}: the leave-one-group-out cross-validation scheme.
+\item \code{tutplot_logoscheme()}: the leave-one-group-out cross-validation scheme,
+plain or nested.
+\item \code{tutplot_gridscheme()}: the scheme of a grid search with
+leave-one-group-out cross-validation, one small cross-validation per
+setting. Below each setting, a small box per project stands for its
+estimate and the wide box for their summary. The figure evaluates nothing:
+the setting marked as the top one is an example, not a result.
 \item \code{tutplot_logocv()}: the leave-one-group-out estimates per project, with
 or without bootstrap intervals.
 \item \code{tutplot_benchmark()}: the estimates of the \link{benchmark} models on HOLZ,
@@ -302,6 +351,13 @@ data(altmext)
 df_noholz <- altmext[altmext$pid != "holz", ]
 folds <- tutplot_logoscheme(df_noholz$pid)
 folds$n
+
+# the nested scheme on all seven projects, with HOLZ last
+tutplot_logoscheme(altmext$pid, nested = TRUE, last = "holz")
+
+# the scheme of a grid search over 18 settings. The mark on Setting 2 is an
+# example, not a result
+tutplot_gridscheme(df_noholz$pid, n_setting = 18, marked_setting = 2)
 
 # the five benchmark models on HOLZ, from the scores stored with the data,
 # so no model is refitted. The bands resample: set the seed first

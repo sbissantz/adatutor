@@ -192,7 +192,7 @@ tutplot_boundary <- function(
   # run before the dev.off() above, so par() is restored on the right device
   on.exit(graphics::par(old_par), add = TRUE, after = FALSE)
 
-  # no box, no default axes: they are drawn below in gray
+  # no box, and no axes yet: draw_axes() adds them on top of the shading
   graphics::plot(
     NULL,
     xlim = range(surface$x1),
@@ -658,44 +658,34 @@ draw_surface <- function(surface, fit, shade, palette, opacity) {
   }
 }
 
-#' Draw gray ticks and numbers, with no axis line, on sides 1 and 2
+#' Draw the axes on sides 1 and 2 as the other figures have them
 #'
 #' @param xticks,yticks Where to put the ticks; `NULL` lets axis() place them.
 #' @noRd
 draw_axes <- function(sides, xticks = NULL, yticks = NULL) {
-  # the text sizes of the other figures: ticks and titles
-  if (1 %in% sides) {
+  # not set_figure_par(): these figures have margins of their own
+  draw_axis <- function(side, at) {
     graphics::axis(
-      1,
-      at = xticks,
-      col = NA,
-      col.ticks = "grey70",
-      col.axis = "grey30",
-      cex.axis = tutplot_opts$cex_axis
-    )
-  }
-  if (2 %in% sides) {
-    graphics::axis(
-      2,
-      at = yticks,
-      col = NA,
-      col.ticks = "grey70",
-      col.axis = "grey30",
+      side,
+      at = at,
+      mgp = tutplot_opts$mgp,
+      tcl = tutplot_opts$tcl,
       cex.axis = tutplot_opts$cex_axis,
       las = 1
     )
+  }
+  if (1 %in% sides) {
+    draw_axis(1, xticks)
+  }
+  if (2 %in% sides) {
+    draw_axis(2, yticks)
   }
 }
 
 #' Label the x-axis (side 1) or the y-axis (side 2)
 #' @noRd
 draw_axis_title <- function(text, side) {
-  graphics::mtext(
-    text,
-    side = side,
-    line = if (side == 1) 2.7 else 3.5,
-    col = "grey30"
-  )
+  graphics::mtext(text, side = side, line = if (side == 1) 2.7 else 3.5)
 }
 
 #' Draw the points of one data set inside the limits
@@ -733,11 +723,10 @@ draw_class_legend <- function(labels, palette, legend_pos) {
     pch = 21,
     pt.bg = rev(palette),
     col = rev(choose_ink(palette)),
-    pt.lwd = 1.1,
+    pt.lwd = ring_width[["correct"]],
     pt.cex = 1.2,
     bty = "n",
     cex = tutplot_opts$cex_note,
-    text.col = "grey25",
     xpd = NA
   )
   if (identical(legend_pos, "top")) {
@@ -885,9 +874,13 @@ style_points <- function(class, misclassified, palette) {
     fill = ifelse(pale, grDevices::adjustcolor(fill, alpha.f = 0.55), fill),
     ring = ifelse(pale, grDevices::adjustcolor(ring, alpha.f = 0.8), ring),
     cex = ifelse(pale, 1.05, 1.2),
-    lwd = ifelse(pale, 0.7, 1.1)
+    lwd = ifelse(pale, ring_width[["misclassified"]], ring_width[["correct"]])
   )
 }
+
+# thin rings, like the outlines of the other figures, but in a contrasting
+# color: dots overlap here and would merge if ringed in their own darkened color
+ring_width <- c(correct = 0.5, misclassified = 0.25)
 
 #' Lay out the strip above the panel, in margin lines up from its top edge
 #' @noRd
@@ -997,7 +990,6 @@ draw_colorbar <- function(opacity, labels) {
     find_strip_y(strip_layout$label),
     "Boundary",
     cex = cex,
-    col = "grey25",
     xpd = NA
   )
 
@@ -1007,7 +999,6 @@ draw_colorbar <- function(opacity, labels) {
     low_label,
     adj = c(1, 0.5),
     cex = cex,
-    col = "grey25",
     xpd = NA
   )
   graphics::text(
@@ -1016,7 +1007,6 @@ draw_colorbar <- function(opacity, labels) {
     high_label,
     adj = c(0, 0.5),
     cex = cex,
-    col = "grey25",
     xpd = NA
   )
 }

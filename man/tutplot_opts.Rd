@@ -9,8 +9,9 @@ A list of ten settings:
 \item \code{col}, \code{full}: Figure sizes in inches, 3.345 by 2.8 and 6.94 by 4.94.
 The widths are the manuscript's column and text widths, so a figure
 prints at the size it is drawn. \code{full} is the default size of
-\code{\link[=tutplot_logoscheme]{tutplot_logoscheme()}} and \code{\link[=tutplot_boundary]{tutplot_boundary()}}, \code{col} of the other
-figures. \code{\link[=tutplot_cstump]{tutplot_cstump()}} takes the \code{col} width but is 1.6 inches tall.
+\code{\link[=tutplot_logoscheme]{tutplot_logoscheme()}}, \code{\link[=tutplot_gridscheme]{tutplot_gridscheme()}} and \code{\link[=tutplot_boundary]{tutplot_boundary()}},
+\code{col} of the other figures. \code{\link[=tutplot_cstump]{tutplot_cstump()}} takes the \code{col} width but is
+1.6 inches tall.
 \item \code{pointsize}: 9. Axis titles and the text of a tree's nodes print at this
 size.
 \item \code{mar_plain}, \code{mar_legend}: Margins. The legend version has more room on

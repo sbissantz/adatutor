@@ -12,7 +12,13 @@
 #'   Both dots of a point are filled with the color of its observed class.
 #' * `tutplot_importance()`: the relative importance of each predictor, as a
 #'   lollipop chart.
-#' * `tutplot_logoscheme()`: the leave-one-group-out cross-validation scheme.
+#' * `tutplot_logoscheme()`: the leave-one-group-out cross-validation scheme,
+#'   plain or nested.
+#' * `tutplot_gridscheme()`: the scheme of a grid search with
+#'   leave-one-group-out cross-validation, one small cross-validation per
+#'   setting. Below each setting, a small box per project stands for its
+#'   estimate and the wide box for their summary. The figure evaluates nothing:
+#'   the setting marked as the top one is an example, not a result.
 #' * `tutplot_logocv()`: the leave-one-group-out estimates per project, with
 #'   or without bootstrap intervals.
 #' * `tutplot_benchmark()`: the estimates of the [benchmark] models on HOLZ,
@@ -71,6 +77,17 @@
 #'   in a factor's level order or the order of first appearance.
 #' @param min_height The smallest share of the height a project gets when
 #'   `proportional = TRUE`. 0 gives exact proportions.
+#' @param nested Whether to draw the scheme of nested cross-validation. Each
+#'   iteration then shows its inner leave-one-group-out cross-validation as
+#'   small boxes, in place of the training boxes: one narrow column per fold,
+#'   with the project held out in that fold in a stronger color. The folds stand
+#'   for one pass of the inner search, which repeats them for every setting it
+#'   tries. This needs at least three projects.
+#' @param n_setting The number of settings in the grid, 5 or more. The figure
+#'   draws the first three and the last, with dots for those in between.
+#' @param marked_setting The setting to mark as the top one, by its number. It
+#'   must be one of the settings drawn. The mark is an example: the figure does
+#'   not compare the settings.
 #' @param res A result of [logo_cv()].
 #' @param bootstrap Whether to draw bootstrap intervals. `TRUE` uses the
 #'   intervals attached by [bootstrap()], or resamples when there are none;
@@ -85,13 +102,21 @@
 #' @param x The [benchmark] data, with each model's HOLZ scores in
 #'   `attr(x, "scores")`.
 #' @param models The models to show, in drawing order, left to right, such as
-#'   `c("adaboost", "logit")`. `NULL` shows AdaBoost, XGBoost, the tree, the
-#'   random forest and the logistic regression: boosting first, then the tree,
-#'   bagging and the classic baseline.
+#'   `c("adaboost", "logit")`. `NULL` shows AdaBoost, XGBoost, the random
+#'   forest, the tree and the logistic regression: the three ensembles first,
+#'   then the two single models. The x-axis labels them AdaBoost, XGB, RF, CART
+#'   and Logit. The colors run by position, darkest on the left.
 #' @param ylab The axis label. Defaults to a readable name for `metric`, such
 #'   as "AUROC" for `"auroc"`. A metric without one is shown as typed.
 #' @param mark_mean Whether to draw the unweighted mean of the estimates as a
 #'   thin, light dashed line. Missing estimates are left out of the mean.
+#' @param last The project to draw last, by its name in the data, such as
+#'   `"holz"`. `tutplot_logocv()` draws it at the far right,
+#'   `tutplot_logoscheme()` as the last row and the last iteration. It gets the
+#'   yellow at the end of the viridis scale. The other projects keep their
+#'   order and the colors they have in a figure that leaves this project out.
+#'   `NULL` keeps the usual order: alphabetical in `tutplot_logocv()`, that of
+#'   `levels` in `tutplot_logoscheme()`.
 #' @param width,height,pointsize Passed to [grDevices::pdf()]; ignored when
 #'   `file` is `NULL`.
 #'
@@ -110,6 +135,8 @@
 #' * `tutplot_importance()`: The rows it drew, most important first.
 #' * `tutplot_logoscheme()`: The project sizes, their count, the order and
 #'   the row heights.
+#' * `tutplot_gridscheme()`: The same four, the settings drawn and the marked
+#'   one.
 #' * `tutplot_logocv()`: One row per project with its estimate, the widest
 #'   interval, and the share of resamples its bootstrap rejected.
 #' * `tutplot_benchmark()`: One row per model with its number of study
@@ -143,6 +170,13 @@
 #' df_noholz <- altmext[altmext$pid != "holz", ]
 #' folds <- tutplot_logoscheme(df_noholz$pid)
 #' folds$n
+#'
+#' # the nested scheme on all seven projects, with HOLZ last
+#' tutplot_logoscheme(altmext$pid, nested = TRUE, last = "holz")
+#'
+#' # the scheme of a grid search over 18 settings. The mark on Setting 2 is an
+#' # example, not a result
+#' tutplot_gridscheme(df_noholz$pid, n_setting = 18, marked_setting = 2)
 #'
 #' # the five benchmark models on HOLZ, from the scores stored with the data,
 #' # so no model is refitted. The bands resample: set the seed first
@@ -302,17 +336,21 @@ tutplot_gini <- function(
   proportion <- x_seq
   impurity <- 1 - (proportion^2) - (1 - proportion)^2
 
-  # empty frame, grid, then curve, so the grid lies under the curve
+  shift <- measure_plain_shift(impurity)
+  graphics::par(mar = graphics::par("mar") + c(0, shift, 0, 0))
   plot(
     NULL,
     xlim = range(proportion),
     ylim = range(impurity),
     xlab = "Proportion of Successes",
-    ylab = "Impurity"
+    ylab = "",
+    xaxt = "n"
   )
-  graphics::grid()
+  graphics::title(ylab = "Impurity", line = tutplot_opts$mgp[1] + shift)
   graphics::lines(proportion, impurity, lwd = lwd, col = color)
-  graphics::axis(side = 1, at = seq(0, 1, by = 0.1))
+  # a tick at every tenth, twice as many as plot() would draw
+  window <- graphics::par("usr")[1:2]
+  graphics::axis(1, at = grDevices::axisTicks(window, log = FALSE, nint = 10))
 
   invisible(list(
     x = proportion,
@@ -369,10 +407,9 @@ tutplot_updatefactor <- function(
       cex = cex_ticks
     )
   }
-  shift <- if (is.null(ticks)) 0 else ticks$shift
+  shift <- if (is.null(ticks)) measure_plain_shift(ylim) else ticks$shift
   graphics::par(mar = graphics::par("mar") + c(0, shift, 0, 0))
 
-  # empty frame first, so the grid lies under every curve
   plot(
     NULL,
     xlim = c(-1, 1),
@@ -386,10 +423,7 @@ tutplot_updatefactor <- function(
     ylab = "Weight Update Factor",
     line = tutplot_opts$mgp[1] + shift
   )
-  # named ticks carry the values, so a grid would only add lines
-  if (is.null(ticks)) {
-    graphics::grid()
-  } else {
+  if (!is.null(ticks)) {
     graphics::axis(
       2,
       at = ticks$at,
@@ -410,12 +444,12 @@ tutplot_updatefactor <- function(
       lwd = lwd,
       add = TRUE
     )
-    graphics::points(
+    draw_outlined_points(
       c(1, -1),
       c(rescale_weight(alpha[i], 1), rescale_weight(alpha[i], -1)),
       pch = pch[i],
       cex = 2,
-      col = colors[i]
+      colors = colors[i]
     )
   }
 
@@ -424,14 +458,24 @@ tutplot_updatefactor <- function(
 
   # line and dot merge into one key: legend() leaves 0.3 character widths
   # after a label but 0.7 (`x.intersp`) before it; 0.4 more evens the two
-  draw_legend(
+  keys <- draw_legend(
     legend_labels,
     cex = tutplot_opts$cex_note,
     col = colors,
     lty = lty,
     lwd = lwd,
-    pch = pch,
+    merge = TRUE,
     pad = 0.4
+  )
+  # legend() has one color for line and dot, so it cannot outline the dot
+  draw_outlined_points(
+    keys$x,
+    keys$y,
+    pch = pch,
+    cex = tutplot_opts$cex_note,
+    colors = colors,
+    lwd = lwd,
+    xpd = NA
   )
   graphics::axis(1, at = c(-1, 1))
 
@@ -473,9 +517,8 @@ label_alpha <- function(alpha) {
 plan_named_ticks <- function(at, labels, ylim, cex) {
   # reads the current device: call after set_figure_par() and before plot()
 
-  # plot() widens `ylim` by 4 percent at each end (yaxs = "r"), so a point
-  # just past `ylim` is still drawn and still gets its tick
-  panel <- range(ylim) + c(-1, 1) * 0.04 * diff(range(ylim))
+  # a point just past `ylim` is still drawn and still gets its tick
+  panel <- find_panel_range(ylim)
   inside <- at >= panel[1] & at <= panel[2]
   at <- at[inside]
   labels <- labels[inside]
@@ -486,22 +529,14 @@ plan_named_ticks <- function(at, labels, ylim, cex) {
     return(NULL)
   }
 
-  # strheight() can read a closed device's cached height of "M"; measuring at
-  # another size first makes the next call measure on this device
-  graphics::strheight("M", units = "inches", cex = 2 * cex)
-  label_height <- max(graphics::strheight(labels, units = "inches", cex = cex))
+  measured <- measure_tick_labels(labels, cex)
   # `mar[2]` does not change the panel's height, so it can be read before the
   # margin moves
   units_per_inch <- diff(panel) / graphics::par("pin")[2]
-  if (has_collision(at, label_height * units_per_inch)) {
+  if (has_collision(at, measured$height * units_per_inch)) {
     return(NULL)
   }
-
-  # horizontal labels reach out by their width, rotated ones by their height;
-  # the difference keeps the title as far from the labels as plot() puts it
-  label_width <- max(graphics::strwidth(labels, units = "inches", cex = cex))
-  shift <- (label_width - label_height) / graphics::par("csi")
-  list(at = at, labels = labels, shift = max(shift, 0))
+  list(at = at, labels = labels, shift = measured$shift)
 }
 
 #' Tell whether two tick labels would overlap
@@ -576,14 +611,17 @@ tutplot_modelweight <- function(
   )
 
   # size the panel from every curve; the first alone clips ascending rates
+  ylim <- range(weight[is.finite(weight)])
+  shift <- measure_plain_shift(ylim)
+  graphics::par(mar = graphics::par("mar") + c(0, shift, 0, 0))
   plot(
     NULL,
     xlim = c(from, 1),
-    ylim = range(weight[is.finite(weight)]),
+    ylim = ylim,
     xlab = "Performance",
-    ylab = "Model Weight"
+    ylab = ""
   )
-  graphics::grid()
+  graphics::title(ylab = "Model Weight", line = tutplot_opts$mgp[1] + shift)
 
   # drawn first so the curves stay on top; segments stop at the crosshair
   # instead of crossing every curve
@@ -606,13 +644,6 @@ tutplot_modelweight <- function(
       lty = 2,
       col = "gray30"
     )
-    graphics::points(
-      marked_perf,
-      marked_alpha,
-      pch = 19,
-      cex = 1.1,
-      col = "gray20"
-    )
   }
 
   for (i in seq_along(eta)) {
@@ -622,6 +653,16 @@ tutplot_modelweight <- function(
       col = colors[i],
       lty = lty[i],
       lwd = lwd
+    )
+  }
+  # after the curves, so none of them cuts the dot
+  if (draw_mark) {
+    graphics::points(
+      marked_perf,
+      marked_alpha,
+      pch = 19,
+      cex = 1.1,
+      col = "gray20"
     )
   }
 
@@ -761,9 +802,9 @@ tutplot_weightupdate <- function(
   palette <- viridisLite::viridis(2)
   labels <- tools::toTitleCase(read_class_labels(data, "replicate"))
   look <- style_points(observed[shown], rep(FALSE, n), palette)
-  # one dark ring: on this white panel a white ring vanishes and shrinks the dot
-  ring <- choose_ink("white")
-  look$ring <- rep(ring, n)
+  # a thin ring in each dot's darkened color, like the outline of a bar: on this
+  # white panel a white ring vanishes and shrinks the dot
+  look$ring <- darken(look$fill)
 
   if (!is.null(file)) {
     grDevices::pdf(file, width = width, height = height, pointsize = pointsize)
@@ -791,7 +832,7 @@ tutplot_weightupdate <- function(
       cex = graphics::par("cex.axis")
     )
   }
-  shift <- if (is.null(ticks)) 0 else ticks$shift
+  shift <- if (is.null(ticks)) measure_plain_shift(ylim) else ticks$shift
   graphics::par(mar = graphics::par("mar") + c(0, shift, 0, 0))
 
   # scale by area, not diameter: sqrt keeps a doubled weight at double the ink
@@ -805,19 +846,16 @@ tutplot_weightupdate <- function(
     type = "n",
     xaxt = "n",
     yaxt = if (is.null(ticks)) "s" else "n",
-    xlab = "Data Point",
+    xlab = "Study Effect",
     ylab = ""
   )
   graphics::title(ylab = "Weight", line = tutplot_opts$mgp[1] + shift)
-  graphics::box()
   if (!is.null(ticks)) {
     graphics::axis(2, at = ticks$at, labels = ticks$labels, las = 1)
   }
 
   # every fifth point: 25 labels do not fit the width of a column
-  graphics::axis(1, at = c(1, seq(5, n, 5)))
-  # and a short, unnumbered tick under every point, so each one can be found
-  graphics::axis(1, at = seq_len(n), labels = FALSE, tcl = -0.22)
+  graphics::axis(1, at = c(1, seq_len(n %/% 5) * 5))
   graphics::segments(
     seq_len(n),
     d1[seq_len(n)],
@@ -836,7 +874,7 @@ tutplot_weightupdate <- function(
       bg = look$fill,
       col = look$ring,
       cex = size_bubble(weights[shown]),
-      lwd = look$lwd
+      lwd = outline_width
     )
   }
 
@@ -845,10 +883,10 @@ tutplot_weightupdate <- function(
     rev(labels),
     cex = tutplot_opts$cex_note,
     pt.bg = rev(palette),
-    col = ring,
+    col = rev(darken(palette)),
     pch = 21,
     pt.cex = 1.3,
-    pt.lwd = 1.1
+    pt.lwd = outline_width
   )
 
   invisible(list(
@@ -949,41 +987,59 @@ draw_importance <- function(importance, top_n, labels, xlab) {
   # headroom past the longest line: pretty() ticks can stop well below it
   xmax <- min(max(shown$importance) + 5, 100)
 
+  # the lines start as far from the y-axis as plot() keeps data in the other
+  # figures; no such room on the right, which has its headroom
   graphics::plot.new()
   graphics::plot.window(
-    xlim = c(0, xmax),
+    xlim = c(-0.04 * xmax, xmax),
     ylim = c(0.5, n_shown + 0.5),
     xaxs = "i"
   )
 
-  # faint grid at the ticks, drawn first so it stays behind the lollipops
-  graphics::abline(v = graphics::axTicks(1), col = "grey90", lwd = 0.8)
+  # one lollipop per predictor, first darker and wider, then in its own color:
+  # that leaves one outline around line and dot, and none where they meet. From
+  # the top down, so that a dot covers the longer line above it
+  for (i in rev(rows)) {
+    draw_lollipop(shown$importance[i], i, darken(colors[i]), outline_width)
+    draw_lollipop(shown$importance[i], i, colors[i])
+  }
 
-  # one lollipop per predictor: a line from zero and a dot at its share; xpd
-  # so a dot at 100 is not cut in half
-  graphics::segments(
-    0,
-    rows,
-    shown$importance,
-    rows,
-    col = colors,
-    lwd = 3,
-    lend = "butt"
-  )
-  graphics::points(
-    shown$importance,
-    rows,
-    pch = 19,
-    cex = 2.2,
-    col = colors,
-    xpd = NA
-  )
-
-  graphics::axis(1)
-  graphics::axis(2, at = rows, labels = axis_labels, las = 1, lwd = 0)
+  # the ticks of the scale from zero, without the room before it
+  graphics::axis(1, at = grDevices::axisTicks(c(0, xmax), log = FALSE))
+  draw_category_axis(2, at = rows, labels = axis_labels)
   graphics::title(xlab = xlab)
 
   drawn
+}
+
+#' Draw a lollipop: a line from zero and a dot at `share`
+#'
+#' @param outline How far the line and the dot reach past their usual size on
+#'   every side, in line widths.
+#' @noRd
+draw_lollipop <- function(share, row, color, outline = 0) {
+  # a flat end does not grow with the width, so the line starts that far before
+  # zero; xpd so that neither this end nor a dot at 100 is cut off
+  graphics::segments(
+    -graphics::xinch(convert_lwd(outline)),
+    row,
+    share,
+    row,
+    col = color,
+    lwd = 3 + 2 * outline,
+    lend = "butt",
+    xpd = NA
+  )
+  # symbol 19 has a rim, which `lwd` widens
+  graphics::points(
+    share,
+    row,
+    pch = 19,
+    cex = 2.2,
+    lwd = 1 + 2 * outline,
+    col = color,
+    xpd = NA
+  )
 }
 
 #' Swap variable names for their labels, keeping the rest
@@ -1027,6 +1083,7 @@ tutplot_logocv <- function(
   ylab = label_metric(metric),
   ylim = NULL,
   mark_mean = FALSE,
+  last = NULL,
   file = NULL,
   width = tutplot_opts$col[["width"]],
   height = tutplot_opts$col[["height"]],
@@ -1035,12 +1092,20 @@ tutplot_logocv <- function(
   if (!inherits(res, "logo_cv")) {
     stop("`res` must be a result of logo_cv().", call. = FALSE)
   }
-  # before the bootstrap, so a misspelled metric, bad limits or a bad
-  # `mark_mean` cost no resampling
+  # every check before the bootstrap, so a bad argument costs no resampling
   read_metric_rows(res, metric)
+  check_bands(bands)
+  check_flag(bootstrap)
   check_limits(ylim)
-  if (!isTRUE(mark_mean) && !isFALSE(mark_mean)) {
-    stop("`mark_mean` must be `TRUE` or `FALSE`.", call. = FALSE)
+  check_flag(mark_mean)
+  projects <- res$projects$project
+  if (!is.null(last) && (length(last) != 1L || !last %in% projects)) {
+    stop(
+      "`last` must be `NULL` or one project of `res`: ",
+      paste(projects, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
   }
   if (!bootstrap) {
     res$ci <- NULL
@@ -1057,7 +1122,8 @@ tutplot_logocv <- function(
     baseline = "auto",
     ylab = ylab,
     add_keys = FALSE,
-    ylim = ylim
+    ylim = ylim,
+    last = last
   )
 
   if (!is.null(file)) {
@@ -1076,7 +1142,8 @@ tutplot_logocv <- function(
     main = NULL,
     label_project = toupper,
     italic_n = TRUE,
-    mark_mean = mark_mean
+    mark_mean = mark_mean,
+    colors = unname(color_projects(figure$estimates$project, last = last))
   )
   invisible(facts)
 }
@@ -1119,11 +1186,377 @@ tutplot_logoscheme <- function(
   proportional = TRUE,
   levels = NULL,
   min_height = 0.06,
+  nested = FALSE,
+  last = NULL,
   file = NULL,
   width = tutplot_opts$full[["width"]],
   height = tutplot_opts$full[["height"]],
   pointsize = tutplot_opts$pointsize
 ) {
+  levels <- resolve_levels(group, levels)
+  if (!is.null(last)) {
+    if (length(last) != 1L || !last %in% levels) {
+      stop(
+        "`last` must be `NULL` or one project in the figure: ",
+        paste(levels, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+    # order() leaves ties as they are, so the other projects keep their order
+    levels <- levels[order(levels == last)]
+  }
+  sizes <- table(factor(as.character(group), levels = levels))
+  n_projects <- length(sizes)
+  labels <- toupper(names(sizes))
+  check_flag(nested)
+  if (nested && n_projects < 3L) {
+    stop(
+      "`nested = TRUE` needs at least three projects: with one held out, the ",
+      "inner LOGO-CV needs two or more. The figure has ",
+      n_projects,
+      ".",
+      call. = FALSE
+    )
+  }
+  check_min_height(min_height, proportional, n_projects)
+
+  if (!is.null(file)) {
+    grDevices::pdf(file, width = width, height = height, pointsize = pointsize)
+    on.exit(grDevices::dev.off(), add = TRUE)
+  }
+
+  # row heights carry project sizes; equal blocks would imply comparable folds
+  heights <- set_heights(as.numeric(sizes), proportional, min_height)
+  # by name, so a project has the color tutplot_logocv() gives it
+  colors <- unname(color_projects(names(sizes), last = last))
+  # a thin edge on every box, a darker shade of its fill. A pale fill is
+  # see-through, so its edge starts from the tone the fill shows on white paper
+  borders <- darken(colors)
+  pale_colors <- fade_color(colors, scheme_style$opacity)
+  pale_borders <- darken(pale_colors, by = scheme_style$pale_edge)
+
+  old_par <- graphics::par(mar = scheme_style$mar)
+  # run before the dev.off() above, so par() is restored on the right device
+  on.exit(graphics::par(old_par), add = TRUE, after = FALSE)
+  scheme <- draw_scheme_base(labels, colors, heights, n_columns = n_projects)
+  bottoms <- scheme$bottoms
+  tops <- scheme$tops
+  gap_y <- scheme$gap_y
+  inset_x <- scheme$inset_x
+  inset_y <- scheme$inset_y
+  fits <- scheme$fits
+  graphics::text(
+    seq_len(n_projects),
+    scheme_style$header_y,
+    sprintf("Iteration %d", seq_len(n_projects)),
+    cex = tutplot_opts$cex_note,
+    col = "grey25"
+  )
+
+  # one part of the panel behind the inner search
+  draw_panel <- function(j, bottom, top) {
+    draw_roundrect(
+      j - 0.5 + inset_x,
+      bottom + inset_y,
+      j + 0.5 - inset_x,
+      top - inset_y,
+      col = scheme_style$neutral_fill,
+      border = scheme_style$neutral_edge,
+      lwd = edge_width
+    )
+  }
+  # the inner LOGO-CV of iteration j in small: one column per fold, holding out
+  # each of the other projects in turn
+  draw_inner_folds <- function(j) {
+    # a held-out project in a fold is paler than the test project; the fills
+    # are opaque, so the panel does not tint them
+    held_out_colors <- fade_color(colors, 0.6)
+    held_out_borders <- darken(held_out_colors)
+    # room between the panel's edge and the small boxes, and beside each box
+    room_x <- 0.022
+    room_y <- scheme_style$room_y
+    padding <- 0.008
+    others <- setdiff(seq_len(n_projects), j)
+    left <- j - 0.5 + inset_x + room_x
+    column_width <- (1 - 2 * (inset_x + room_x)) / length(others)
+    for (fold in seq_along(others)) {
+      for (i in others) {
+        held_out <- i == others[fold]
+        draw_roundrect(
+          left + (fold - 1) * column_width + padding,
+          bottoms[i] + inset_y + room_y,
+          left + fold * column_width - padding,
+          tops[i] - inset_y - room_y,
+          col = if (held_out) held_out_colors[i] else pale_colors[i],
+          radius = 0.015,
+          border = if (held_out) held_out_borders[i] else pale_borders[i],
+          lwd = edge_width
+        )
+      }
+    }
+  }
+
+  for (j in seq_len(n_projects)) {
+    if (nested) {
+      # the panel leaves out the test project's row
+      if (j > 1L) {
+        draw_panel(j, bottoms[j - 1L], tops[1L])
+      }
+      if (j < n_projects) {
+        draw_panel(j, bottoms[n_projects], tops[j + 1L])
+      }
+      draw_inner_folds(j)
+    }
+    for (i in if (nested) j else seq_len(n_projects)) {
+      held_out <- i == j
+      fill <- if (held_out) {
+        colors[i]
+      } else {
+        grDevices::adjustcolor(colors[i], alpha.f = scheme_style$opacity)
+      }
+      draw_roundrect(
+        j - 0.5 + inset_x,
+        bottoms[i] + inset_y,
+        j + 0.5 - inset_x,
+        tops[i] - inset_y,
+        col = fill,
+        border = if (held_out) borders[i] else pale_borders[i],
+        lwd = edge_width
+      )
+      if (fits[i]) {
+        graphics::text(
+          j,
+          (bottoms[i] + tops[i]) / 2,
+          if (held_out) "Test" else "Training",
+          col = if (held_out) choose_ink(colors[i]) else "grey30",
+          cex = tutplot_opts$cex_note
+        )
+      }
+    }
+    draw_roundrect(
+      j - 0.5 + inset_x,
+      -gap_y - scheme_style$foot_height,
+      j + 0.5 - inset_x,
+      -gap_y,
+      col = colors[j],
+      border = borders[j],
+      lwd = edge_width
+    )
+    graphics::text(
+      j,
+      -gap_y - scheme_style$foot_height / 2,
+      sprintf("Performance\n%s", labels[j]),
+      col = choose_ink(colors[j]),
+      cex = tutplot_opts$cex_note
+    )
+  }
+  invisible(list(n = sizes, k = n_projects, levels = levels, heights = heights))
+}
+
+#' @rdname tutplot
+#' @export
+tutplot_gridscheme <- function(
+  group,
+  proportional = TRUE,
+  levels = NULL,
+  min_height = 0.06,
+  n_setting = 18,
+  marked_setting = 2,
+  file = NULL,
+  width = tutplot_opts$full[["width"]],
+  height = tutplot_opts$full[["height"]],
+  pointsize = tutplot_opts$pointsize
+) {
+  levels <- resolve_levels(group, levels)
+  sizes <- table(factor(as.character(group), levels = levels))
+  n_projects <- length(sizes)
+  if (n_projects < 2L) {
+    stop(
+      "LOGO-CV needs at least two projects: with one held out, at least one ",
+      "must be left to train on. The figure has ",
+      n_projects,
+      ".",
+      call. = FALSE
+    )
+  }
+  check_min_height(min_height, proportional, n_projects)
+  check_numeric(n_setting)
+  if (
+    length(n_setting) != 1L ||
+      !is.finite(n_setting) ||
+      n_setting != round(n_setting) ||
+      n_setting < 5
+  ) {
+    stop(
+      "`n_setting` must be one whole number, 5 or more: the figure draws ",
+      "settings 1 to 3 and the last one, with \"...\" for those in between.",
+      call. = FALSE
+    )
+  }
+  # one column each; NA is the column for the settings in between
+  columns <- c(1, 2, 3, NA, n_setting)
+  settings <- columns[!is.na(columns)]
+  check_numeric(marked_setting)
+  if (length(marked_setting) != 1L || !marked_setting %in% settings) {
+    stop(
+      "`marked_setting` must be one of the settings drawn: ",
+      paste(settings, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+
+  heights <- set_heights(as.numeric(sizes), proportional, min_height)
+  # by name, so a project has the color tutplot_logoscheme() gives it
+  colors <- unname(color_projects(names(sizes)))
+  borders <- darken(colors)
+  pale_colors <- fade_color(colors, scheme_style$opacity)
+  pale_borders <- darken(pale_colors, by = scheme_style$pale_edge)
+  # a darker blue-gray than those of `scheme_style`
+  marked_color <- "#56657D"
+
+  if (!is.null(file)) {
+    grDevices::pdf(file, width = width, height = height, pointsize = pointsize)
+    on.exit(grDevices::dev.off(), add = TRUE)
+  }
+
+  old_par <- graphics::par(mar = scheme_style$mar)
+  # run before the dev.off() above, so par() is restored on the right device
+  on.exit(graphics::par(old_par), add = TRUE, after = FALSE)
+  scheme <- draw_scheme_base(
+    toupper(names(sizes)),
+    colors,
+    heights,
+    n_columns = length(columns)
+  )
+
+  # room between a setting's frame and its small boxes, and beside each box
+  room_x <- 0.03
+  room_y <- scheme_style$room_y
+  padding <- 0.012
+  small_radius <- 0.02
+  small_width <- (1 - 2 * (scheme$inset_x + room_x)) / n_projects
+
+  for (j in seq_along(columns)) {
+    if (is.na(columns[j])) {
+      # level with the headers, the frames and the boxes at the bottom
+      graphics::text(
+        j,
+        c(
+          scheme_style$header_y,
+          0.5,
+          -scheme$gap_y - scheme_style$foot_height / 2
+        ),
+        "...",
+        cex = 1.4,
+        col = "grey40"
+      )
+      next
+    }
+    graphics::text(
+      j,
+      scheme_style$header_y,
+      sprintf("Setting %d", columns[j]),
+      cex = tutplot_opts$cex_note,
+      col = "grey25"
+    )
+    left <- j - 0.5 + scheme$inset_x
+    right <- j + 0.5 - scheme$inset_x
+    draw_roundrect(
+      left,
+      scheme$bottoms[n_projects] + scheme$inset_y,
+      right,
+      scheme$tops[1L] - scheme$inset_y,
+      col = "white",
+      border = scheme_style$neutral_edge,
+      lwd = edge_width
+    )
+
+    # the LOGO-CV of this setting in small: one column per fold, with the
+    # held-out project in its full color and its estimate below
+    for (fold in seq_len(n_projects)) {
+      small_left <- left + room_x + (fold - 1) * small_width + padding
+      small_right <- left + room_x + fold * small_width - padding
+      for (i in seq_len(n_projects)) {
+        held_out <- i == fold
+        draw_roundrect(
+          small_left,
+          scheme$bottoms[i] + scheme$inset_y + room_y,
+          small_right,
+          scheme$tops[i] - scheme$inset_y - room_y,
+          col = if (held_out) colors[i] else pale_colors[i],
+          radius = small_radius,
+          border = if (held_out) borders[i] else pale_borders[i],
+          lwd = edge_width
+        )
+      }
+      draw_roundrect(
+        small_left,
+        -scheme$gap_y - 0.045,
+        small_right,
+        -scheme$gap_y,
+        col = colors[fold],
+        radius = small_radius,
+        border = borders[fold],
+        lwd = edge_width
+      )
+    }
+
+    # the estimates' summary, by which a grid search ranks its settings
+    marked <- columns[j] == marked_setting
+    draw_roundrect(
+      left,
+      -scheme$gap_y - scheme_style$foot_height,
+      right,
+      -scheme$gap_y - 0.06,
+      col = if (marked) marked_color else scheme_style$neutral_fill,
+      border = if (marked) {
+        darken(marked_color)
+      } else {
+        scheme_style$neutral_edge
+      },
+      lwd = edge_width
+    )
+    graphics::text(
+      j,
+      -scheme$gap_y - 0.10,
+      "Performance",
+      col = if (marked) "white" else "grey30",
+      cex = tutplot_opts$cex_note
+    )
+  }
+  invisible(list(
+    n = sizes,
+    k = n_projects,
+    levels = levels,
+    heights = heights,
+    settings = settings,
+    marked = marked_setting
+  ))
+}
+
+# what the two schemes share, apart from the `edge_width` of their boxes
+scheme_style <- list(
+  mar = c(0.4, 2.0, 1.3, 0.3),
+  # a training project's box has its color at this opacity, and an edge this
+  # much darker
+  opacity = 0.22,
+  pale_edge = 0.85,
+  # blue-grays that belong to no project
+  neutral_fill = "#EAEEF4",
+  neutral_edge = "#8E9BB0",
+  # in the panel's units, where the rows span 0 to 1: the line of the column
+  # headers, the height of the boxes below the rows, and the room between a
+  # setting's or an inner search's panel and its small boxes
+  header_y = 1.05,
+  foot_height = 0.14,
+  room_y = 0.007
+)
+
+#' Choose the projects a scheme draws, in drawing order
+#' @noRd
+resolve_levels <- function(group, levels) {
   if (length(group) < 1L) {
     stop("`group` must name the project each row belongs to.", call. = FALSE)
   }
@@ -1139,9 +1572,12 @@ tutplot_logoscheme <- function(
       call. = FALSE
     )
   }
-  sizes <- table(factor(as.character(group), levels = levels))
-  n_projects <- length(sizes)
-  labels <- toupper(names(sizes))
+  levels
+}
+
+#' Stop unless every project can get the minimum row height
+#' @noRd
+check_min_height <- function(min_height, proportional, n_projects) {
   check_numeric(min_height)
   if (proportional && min_height * n_projects > 1) {
     stop(
@@ -1157,27 +1593,26 @@ tutplot_logoscheme <- function(
       call. = FALSE
     )
   }
+}
 
-  if (!is.null(file)) {
-    grDevices::pdf(file, width = width, height = height, pointsize = pointsize)
-    on.exit(grDevices::dev.off(), add = TRUE)
-  }
-
-  # row heights carry project sizes; equal blocks would imply comparable folds
-  heights <- set_heights(as.numeric(sizes), proportional, min_height)
+#' Open a scheme's panel and draw the projects on its left
+#'
+#' The caller sets the margins, so that it can restore them when it is done.
+#'
+#' @return What the columns to the right are drawn with: the `bottoms` and
+#'   `tops` of the rows, the gap below them, the insets of a box in its cell,
+#'   and whether a row `fits` a label.
+#' @noRd
+draw_scheme_base <- function(labels, colors, heights, n_columns) {
+  n_projects <- length(heights)
   edges <- cumsum(c(0, heights))
   bottoms <- 1 - edges[-1]
   tops <- 1 - edges[-(n_projects + 1)]
-  # by name, so a project has the color tutplot_logocv() gives it
-  colors <- unname(color_projects(names(sizes)))
 
   # no bottom label: the column headers say it
-  old_par <- graphics::par(mar = c(0.4, 2.0, 1.3, 0.3))
-  # run before the dev.off() above, so par() is restored on the right device
-  on.exit(graphics::par(old_par), add = TRUE, after = FALSE)
   plot(
     NULL,
-    xlim = c(-0.62, n_projects + 0.5),
+    xlim = c(-0.62, n_columns + 0.5),
     ylim = c(-0.26, 1.10),
     axes = FALSE,
     xlab = "",
@@ -1191,24 +1626,25 @@ tutplot_logoscheme <- function(
   pin <- graphics::par("pin")
   gap <- 0.09
   gap_y <- gap * (usr[4] - usr[3]) / (usr[2] - usr[1]) * pin[1] / pin[2]
-  inset_x <- 0.03
   inset_y <- 0.006
 
   # drop a label whose band is too thin, so the smallest project still fits
-  fits <- function(i) (tops[i] - bottoms[i]) > 0.055
+  fits <- (tops - bottoms) > 0.055
 
   # an axis title, so the size of the other figures' axis titles
   graphics::mtext("Dataset", side = 2, line = 0.7, col = "grey25")
-  # each project in its full color and ink, as its test box draws it
+  # each project in its full color and ink, as the box that holds it out
   for (i in seq_len(n_projects)) {
     draw_roundrect(
       -0.58,
       bottoms[i] + inset_y,
       0.44,
       tops[i] - inset_y,
-      col = colors[i]
+      col = colors[i],
+      border = darken(colors[i]),
+      lwd = edge_width
     )
-    if (fits(i)) {
+    if (fits[i]) {
       graphics::text(
         -0.07,
         (bottoms[i] + tops[i]) / 2,
@@ -1218,55 +1654,15 @@ tutplot_logoscheme <- function(
       )
     }
   }
-  graphics::text(
-    seq_len(n_projects),
-    1.05,
-    sprintf("Iteration %d", seq_len(n_projects)),
-    cex = tutplot_opts$cex_note,
-    col = "grey25"
-  )
 
-  for (j in seq_len(n_projects)) {
-    for (i in seq_len(n_projects)) {
-      held_out <- i == j
-      fill <- if (held_out) {
-        colors[i]
-      } else {
-        grDevices::adjustcolor(colors[i], alpha.f = 0.22)
-      }
-      draw_roundrect(
-        j - 0.5 + inset_x,
-        bottoms[i] + inset_y,
-        j + 0.5 - inset_x,
-        tops[i] - inset_y,
-        col = fill
-      )
-      if (fits(i)) {
-        graphics::text(
-          j,
-          (bottoms[i] + tops[i]) / 2,
-          if (held_out) "Test" else "Training",
-          col = if (held_out) choose_ink(colors[i]) else "grey30",
-          cex = tutplot_opts$cex_note
-        )
-      }
-    }
-    draw_roundrect(
-      j - 0.5 + inset_x,
-      -gap_y - 0.14,
-      j + 0.5 - inset_x,
-      -gap_y,
-      col = colors[j]
-    )
-    graphics::text(
-      j,
-      -gap_y - 0.07,
-      sprintf("Performance\n%s", labels[j]),
-      col = choose_ink(colors[j]),
-      cex = tutplot_opts$cex_note
-    )
-  }
-  invisible(list(n = sizes, k = n_projects, levels = levels, heights = heights))
+  list(
+    bottoms = bottoms,
+    tops = tops,
+    gap_y = gap_y,
+    inset_x = 0.03,
+    inset_y = inset_y,
+    fits = fits
+  )
 }
 
 #' Share the figure's height among the projects
