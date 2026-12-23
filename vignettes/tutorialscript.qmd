@@ -232,7 +232,7 @@ mapply(identical, splt_strt_diy, splt_strt)
 
 #### Figure 1
 
-Leave-one-group-out cross-validation (LOGO-CV), with the replication projects as the groups.
+Leave-one-group-out cross-validation with the replication projects as the groups.
 
 ```{r logo-cv-design-figure}
 tutplot_logoscheme(
@@ -301,7 +301,7 @@ cstp <- rpart::rpart(
 
 #### Figure 2
 
-A classification tree of depth 1 or, equivalently, a classification stump.
+Classification stump fitted to the training data.
 
 ```{r stump-figure}
 # Stump of Listing 12, as a tree
@@ -332,7 +332,7 @@ cstp |>
 
 #### Figure 3
 
-The decision boundary of a classification stump.
+Decision boundary of the classification stump of Figure 2.
 
 ```{r stump-boundary-figure}
 # Stump of Listing 12, as a boundary
@@ -348,7 +348,7 @@ tutplot_boundary(
 
 #### Figure 4
 
-The Gini impurity for a two-class classification problem.
+Gini impurity for a two-class classification problem.
 
 ```{r gini-figure}
 # Visualize
@@ -457,7 +457,7 @@ cstp_ast |>
 
 #### Figure 5
 
-A classification stump fitted with normalized random weights.
+Classification stump of Figure 2, refit with normalized random weights.
 
 ```{r stump-random-weights-figure}
 # Stump of Listing 17
@@ -568,7 +568,7 @@ alp1 <- 0.5 * log(perf / eps) * eta
 
 #### Figure 6
 
-The model weight of a classification stump ($\alpha_t$) as a function of its performance ($1-\epsilon_t$), for three learning rates ($\eta$).
+Model weight of a classification stump as a function of its performance.
 
 ```{r ada-model-weight-figure}
 # Model weight by performance
@@ -598,7 +598,7 @@ D2 <- D2_raw / Z1
 
 #### Figure 7
 
-The update factor ($e^{-\alpha_t\chi_t}$) by classification result, for three model weights.
+Weight update factor by classification result for three model weights.
 
 ```{r ada-update-factor-figure}
 # Three model weights
@@ -610,7 +610,7 @@ tutplot_updatefactor(alpha = alp_int)
 
 #### Figure 8
 
-The weights of the first 25 study effects in the training set before ($D_1$) and after ($D_2$) the first round.
+Weights of the first 25 study effects before and after the first iteration of AdaBoost.
 
 ```{r ada-weight-update-figure}
 # Weights before and after round 1
@@ -733,7 +733,7 @@ plot(imp_fit)
 
 #### Figure 9
 
-The relative importance of the four predictors in the 1,000 boosted stumps of Module 3.
+Relative importance of the four predictors in the ensemble of 1,000 boosted stumps.
 
 ```{r importance-figure}
 # Lollipop chart
@@ -796,7 +796,7 @@ identical(y_rtr_loop, y_rtr_cls_diy)
 
 #### Figure 10
 
-The decision boundary of 1,000 boosted classification stumps: the stump of Figure 3, boosted as in Listing 25.
+Decision boundary of an ensemble of 1,000 boosted stumps.
 
 ```{r ada-boundary-figure}
 # Boost stump of Figure 3
@@ -1028,7 +1028,7 @@ all.equal(
 
 #### Figure 11
 
-The AUROC of the ensemble in leave-one-group-out cross-validation, one column per project, with the project's size above it.
+AUROC of the untuned ensemble for each held-out project.
 
 ```{r logo-cv-estimates-figure}
 # Six estimates on the AUROC scale from 0 to 1, with their mean
@@ -1115,7 +1115,7 @@ plot(ada_boot)
 
 #### Figure 12
 
-The estimates of Figure 11 with their bootstrap intervals, on the same scale.
+AUROC of the untuned ensemble for each held-out project, with bootstrap intervals.
 
 ```{r bootstrap-figure}
 # Six estimates with their bars and their mean, on the scale of Figure 11
@@ -1193,7 +1193,28 @@ round(ada_grd[order(-ada_grd$lower), ], 2)
 
 #### Figure 13
 
-The AUROC of the top setting of Listing 44 in leave-one-group-out cross-validation, with bootstrap intervals in the same form as Figure 12.
+Grid search with leave-one-group-out cross-validation.
+
+```{r grid-search-design-figure}
+# 18 settings; the mark on Setting 2 is an example, not a result
+tutplot_gridscheme(
+  df$pid,
+  levels = c(
+    "eerp",
+    "ml1",
+    "ml2",
+    "ml3",
+    "rpp",
+    "ssrp"
+  ),
+  n_setting = 18,
+  marked_setting = 2
+)
+```
+
+#### Figure 14
+
+AUROC of the top setting of the coarse grid for each held-out project, with bootstrap intervals.
 
 ```{r logo-cv-grid-figure}
 # Top setting of the grid
@@ -1319,9 +1340,9 @@ round(ada_top, 3)
 ada_bst <- ada_top[1, ]
 ```
 
-#### Figure 14
+#### Figure 15
 
-The AUROC of the optimized ensemble in leave-one-group-out cross-validation, with bootstrap intervals in the same form as Figure 12.
+AUROC of the optimized ensemble for each held-out project, with bootstrap intervals.
 
 ```{r logo-cv-optimized-figure}
 # The selected setting, cross-validated on the six projects (about 1 minute)
@@ -1352,13 +1373,13 @@ tutplot_logocv(ada_bst_boot, ylim = c(0, 1), mark_mean = TRUE)
 
 #### Listing 48
 
-Refit the chosen setting on the six tuning projects and test it once on HOLZ.
+Refit the selected setting on the six projects and test it once on HOLZ.
 
 ```{r final-test}
-# Setting chosen in Module 7
+# Setting selected in Module 7
 ada_bst[c("depth", "n_iter", "eta")]
 
-# Refit it on all six tuning projects
+# Refit it on all six projects
 ada_fnl <- rpart::rpart(
   replicate ~ .,
   data = df_noholz[, voi_nms],
@@ -1433,14 +1454,14 @@ round(bmk_auroc, 2)
 attr(benchmark, "settings")
 ```
 
-#### Figure 15
+#### Figure 16
 
-The AUROC of the five benchmark models on HOLZ, with bootstrap intervals in the same form as Figure 12.
+AUROC of the final ensemble and the four benchmark models on the HOLZ dataset, with bootstrap intervals.
 
 ```{r benchmark-holz-figure}
-# Five models on HOLZ with their bars, on the scale of Figure 12
+# Five models on HOLZ with their bars and their mean, on the scale of Figure 12
 set.seed(112)
-tutplot_benchmark(benchmark)
+tutplot_benchmark(benchmark, mark_mean = TRUE)
 ```
 
 #### Listing 52
@@ -1470,6 +1491,28 @@ round(tree_bst, 2)
 ## Selecting versus Evaluating
 
 ## Nested LOGO-CV
+
+#### Figure 17
+
+Nested leave-one-group-out cross-validation with all seven replication projects.
+
+```{r nested-logo-cv-design-figure}
+# Seven projects, with HOLZ drawn last
+tutplot_logoscheme(
+  df$pid,
+  levels = c(
+    "eerp",
+    "ml1",
+    "ml2",
+    "ml3",
+    "rpp",
+    "ssrp",
+    "holz"
+  ),
+  nested = TRUE,
+  last = "holz"
+)
+```
 
 #### Listing 53
 
@@ -1571,6 +1614,20 @@ Load the shipped nested search of the full grid (0 minutes).
 data(nested)
 nested
 summary(nested, metric = "auroc")
+```
+
+#### Figure 18
+
+AUROC for each project set aside in nested leave-one-group-out cross-validation, with bootstrap intervals.
+
+```{r logo-cv-nested-figure}
+# Bootstrap the seven estimates
+set.seed(112)
+ada_nested_boot <- bootstrap(nested, n_resample = 1000, stratified = TRUE)
+
+# Seven estimates with their bars and their mean, on the scale of Figure 12,
+# with HOLZ at the far right
+tutplot_logocv(ada_nested_boot, ylim = c(0, 1), mark_mean = TRUE, last = "holz")
 ```
 
 # Where to go next
