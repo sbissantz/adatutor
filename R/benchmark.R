@@ -10,9 +10,9 @@
 #'   [assess()], from `tp` to `patk`. Each has one row per model and these
 #'   columns:
 #' * `model`: The model: `"logit"`, a logistic regression from
-#'   [stats::glm()]; `"tree"`, a classification tree from [rpart::rpart()];
+#'   [stats::glm()]; `"cart"`, a classification tree from [rpart::rpart()];
 #'   `"rf"`, a random forest from [randomForest::randomForest()];
-#'   `"adaboost"`, an ensemble from [adaboost()]; or `"xgboost"`, gradient
+#'   `"adaboost"`, an ensemble from [adaboost()]; or `"xgb"`, gradient
 #'   boosting from `xgboost::xgboost()`.
 #' * `eerp`, `ml1`, `ml2`, `ml3`, `rpp`, `ssrp`: The metric on that project,
 #'   held out and scored by the model trained on the other five. `NA` marks

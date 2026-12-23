@@ -11,9 +11,9 @@ A list of class \code{benchmark} with 17 data frames, one per metric of
 columns:
 \itemize{
 \item \code{model}: The model: \code{"logit"}, a logistic regression from
-\code{\link[stats:glm]{stats::glm()}}; \code{"tree"}, a classification tree from \code{\link[rpart:rpart]{rpart::rpart()}};
+\code{\link[stats:glm]{stats::glm()}}; \code{"cart"}, a classification tree from \code{\link[rpart:rpart]{rpart::rpart()}};
 \code{"rf"}, a random forest from \code{\link[randomForest:randomForest]{randomForest::randomForest()}};
-\code{"adaboost"}, an ensemble from \code{\link[=adaboost]{adaboost()}}; or \code{"xgboost"}, gradient
+\code{"adaboost"}, an ensemble from \code{\link[=adaboost]{adaboost()}}; or \code{"xgb"}, gradient
 boosting from \code{xgboost::xgboost()}.
 \item \code{eerp}, \code{ml1}, \code{ml2}, \code{ml3}, \code{rpp}, \code{ssrp}: The metric on that project,
 held out and scored by the model trained on the other five. \code{NA} marks

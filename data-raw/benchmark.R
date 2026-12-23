@@ -81,7 +81,7 @@ rf_fit <- randomForest::randomForest(
 # once on HOLZ
 fits <- list(
   logit = logit_fit,
-  tree = tree_fit,
+  cart = tree_fit,
   rf = rf_fit,
   adaboost = ada_fnl
 )
@@ -163,7 +163,7 @@ est <- lapply(names(fits), \(nm) {
   )
 })
 names(est) <- names(fits)
-est$xgboost <- xgb_est
+est$xgb <- xgb_est
 
 benchmark <- lapply(setNames(metrics, metrics), \(metric) {
   data.frame(
@@ -185,14 +185,14 @@ attr(benchmark, "projects") <- data.frame(
 # One row per model and hyperparameter; the logit has none. Names follow the
 # tutorial where it has one, the fitting package otherwise.
 settings <- list(
-  tree = list(depth = tree_bst$depth),
+  cart = list(depth = tree_bst$depth),
   rf = list(ntree = rf_fit$ntree, mtry = rf_fit$mtry),
   adaboost = list(
     depth = ada_bst$depth,
     n_iter = ada_bst$n_iter,
     eta = ada_bst$eta
   ),
-  xgboost = list(
+  xgb = list(
     depth = xgb_bst$depth,
     n_iter = xgb_bst$n_iter,
     eta = xgb_bst$eta,
@@ -215,7 +215,7 @@ attr(benchmark, "settings") <- data.frame(
 # The held-out HOLZ scores of each model, so bootstrap() needs no refit
 holz_scores <- c(
   lapply(logo_holz, \(result) result$scores),
-  list(xgboost = xgb_holz$scores)
+  list(xgb = xgb_holz$scores)
 )
 attr(benchmark, "scores") <- do.call(
   rbind,
@@ -266,10 +266,10 @@ xgb_y <- xgboost::xgboost(
 ) |>
   predict(df_holz[, x_nms])
 direct <- c(
-  tree = auroc(df_holz[, y_nm], tree_y),
+  cart = auroc(df_holz[, y_nm], tree_y),
   rf = auroc(df_holz[, y_nm], rf_y),
   adaboost = auroc(df_holz[, y_nm], ada_y),
-  xgboost = auroc(df_holz[, y_nm], xgb_y)
+  xgb = auroc(df_holz[, y_nm], xgb_y)
 )
 stored <- setNames(benchmark$auroc$holz, benchmark$auroc$model)[names(direct)]
 stopifnot(isTRUE(all.equal(direct, stored)))
