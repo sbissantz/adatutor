@@ -347,70 +347,6 @@ test_that("shade = 'margin' varies the fill while class shading does not", {
   expect_lte(length(unique(as.vector(s$z))), 2L)
 })
 
-test_that("the legend and color bar can be turned off", {
-  data(altmext)
-  quietly({
-    expect_silent(tutplot_boundary(
-      fit_ada(),
-      altmext,
-      resolution = 20,
-      legend_pos = NULL
-    ))
-    expect_silent(tutplot_boundary(
-      fit_ada(),
-      altmext,
-      resolution = 20,
-      legend_pos = "bottomleft"
-    ))
-    expect_silent(tutplot_boundary(
-      fit_ada(),
-      altmext,
-      resolution = 20,
-      shade = "margin",
-      add_colorbar = FALSE
-    ))
-  })
-})
-
-test_that("the fill defaults to a weight suited to the shading", {
-  # a flat tint only hints; a ramp has to be read, so they need different
-  # defaults
-  data(altmext)
-  quietly({
-    expect_silent(tutplot_boundary(fit_ada(), altmext, resolution = 20))
-    expect_silent(tutplot_boundary(
-      fit_ada(),
-      altmext,
-      resolution = 20,
-      shade = "margin"
-    ))
-    # an explicit opacity still wins
-    expect_silent(tutplot_boundary(
-      fit_ada(),
-      altmext,
-      resolution = 20,
-      opacity = 0.4
-    ))
-  })
-})
-
-test_that("titles are off unless asked for", {
-  data(altmext)
-  # nothing to assert visually, but neither call may error, and both must
-  # return the same grid
-  quietly({
-    bare <- tutplot_boundary(fit_ada(), altmext, resolution = 20)
-    titled <- tutplot_boundary(
-      fit_ada(),
-      altmext,
-      resolution = 20,
-      main = "A title",
-      subtitle = "and a subtitle"
-    )
-  })
-  expect_equal(bare$features, titled$features)
-})
-
 test_that("the title sits in the top margin under either shade", {
   # one name once held both the top margin and the color-scale reach, so under
   # the default shade a stump's title landed inside the panel, at line -1
@@ -462,108 +398,6 @@ test_that("the marker ring is chosen from the fill's luminance", {
   expect_equal(choose_ink("#000000"), "white")
   expect_equal(choose_ink("#FFFFFF"), "grey15")
   expect_length(choose_ink(c("#440154", "#FDE725", "#21918C")), 3L)
-})
-
-test_that("the legend sits outside the panel by default", {
-  data(altmext)
-  quietly({
-    # "top" is the outside-centered path; a keyword places it inside instead
-    expect_silent(tutplot_boundary(fit_ada(), altmext, resolution = 20))
-    expect_silent(
-      tutplot_boundary(
-        fit_ada(),
-        altmext,
-        resolution = 20,
-        legend_pos = "bottomleft"
-      )
-    )
-    expect_silent(
-      tutplot_boundary(fit_ada(), altmext, resolution = 20, legend_pos = NULL)
-    )
-  })
-})
-
-test_that("the top margin is paid for by what is actually drawn", {
-  data(altmext)
-  # one device for the calls and for par("mar"), so both read the same one
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off(), add = TRUE)
-  # no title, no subtitle, no legend -> the smallest top margin; adding each
-  # must not error and must restore par() afterward
-  before <- par("mar")
-  tutplot_boundary(fit_ada(), altmext, resolution = 20, legend_pos = NULL)
-  tutplot_boundary(
-    fit_ada(),
-    altmext,
-    resolution = 20,
-    main = "t",
-    subtitle = "s"
-  )
-  expect_equal(par("mar"), before)
-})
-
-test_that("margin shading shows the color bar, not the class legend", {
-  # the ramp's ends are the classes, so a point legend beside it would repeat
-  # the same information -- and the bar used to sit inside the panel
-  data(altmext)
-  quietly({
-    expect_silent(tutplot_boundary(
-      fit_ada(),
-      altmext,
-      resolution = 20,
-      shade = "margin"
-    ))
-    expect_silent(
-      tutplot_boundary(
-        fit_ada(),
-        altmext,
-        resolution = 20,
-        shade = "margin",
-        add_colorbar = FALSE
-      )
-    )
-    # legend_pos = NULL suppresses the legend and the color bar
-    expect_silent(
-      tutplot_boundary(
-        fit_ada(),
-        altmext,
-        resolution = 20,
-        shade = "margin",
-        legend_pos = NULL
-      )
-    )
-    expect_silent(
-      tutplot_boundary(
-        fit_ada(),
-        altmext,
-        resolution = 20,
-        shade = "class",
-        legend_pos = NULL
-      )
-    )
-  })
-})
-
-test_that("the bar's end labels come from the outcome, including 0/1", {
-  data(altmext)
-  d <- altmext
-  d$replicate <- as.integer(d$replicate) - 1L
-  # a numeric outcome has no levels to borrow, so the bar falls back to 0/1
-  expect_equal(read_class_labels(d, "replicate"), c("0", "1"))
-  quietly({
-    fit <- rpart::rpart(
-      replicate ~ .,
-      data = d[, c("replicate", feat)],
-      # a 0/1 integer outcome makes rpart infer anova, so the classification
-      # has to be asked for -- adaboost() refuses a regression learner rather
-      # than quietly refitting it as one
-      method = "class",
-      maxdepth = 1,
-      model = TRUE
-    ) |>
-      adaboost(n_iter = 10, eta = 1, verbose = FALSE, check_inputs = FALSE)
-    expect_silent(tutplot_boundary(fit, d, resolution = 20, shade = "margin"))
-  })
 })
 
 test_that("a tree's color scale is anchored, a boosted margin's is not", {
@@ -768,7 +602,7 @@ test_that("style_points() makes a misclassified point paler and smaller", {
     grDevices::adjustcolor(choose_ink(palette), alpha.f = 0.8)
   )
   expect_identical(look$cex, c(1.2, 1.2, 1.05, 1.05))
-  expect_identical(look$lwd, c(1.1, 1.1, 0.7, 0.7))
+  expect_identical(look$lwd, c(0.5, 0.5, 0.25, 0.25))
 })
 
 test_that("misclassified points are drawn pale, then the correct ones on top", {
@@ -969,6 +803,156 @@ test_that("under class shading the legend is all the strip holds", {
     locate_strip(strip)$legend,
     strip_layout$legend * strip$frame$line
   )
+})
+
+test_that("each shading draws its own key, outside the panel unless asked", {
+  # how many color bars, and class legends above and inside the panel
+  count_keys <- function(...) {
+    strip <- read_strip(...)
+    legend <- find_texts(strip$calls, c("Success", "Failure"))
+    outside <- vapply(
+      legend,
+      \(call) all(call[[2]]$y > strip$frame$usr[4]),
+      logical(1)
+    )
+    c(
+      bar = length(find_bar(strip)),
+      above = sum(outside),
+      inside = sum(!outside)
+    )
+  }
+  bar <- c(bar = 1L, above = 0L, inside = 0L)
+  above <- c(bar = 0L, above = 1L, inside = 0L)
+  inside <- c(bar = 0L, above = 0L, inside = 1L)
+  none <- c(bar = 0L, above = 0L, inside = 0L)
+
+  # the ramp's ends are the classes, so a legend beside the bar would repeat it
+  expect_identical(count_keys(), bar)
+  expect_identical(count_keys(add_colorbar = FALSE), none)
+  expect_identical(count_keys(legend_pos = NULL), none)
+  expect_identical(count_keys(shade = "class"), above)
+  expect_identical(count_keys(shade = "class", add_colorbar = FALSE), above)
+  expect_identical(
+    count_keys(shade = "class", legend_pos = "bottomleft"),
+    inside
+  )
+  expect_identical(count_keys(shade = "class", legend_pos = NULL), none)
+})
+
+test_that("the class legend shows each class as its correct points look", {
+  look <- style_points(c(1L, 0L), c(FALSE, FALSE), viridisLite::viridis(2))
+  for (legend_pos in c("top", "bottomleft")) {
+    strip <- read_strip(shade = "class", legend_pos = legend_pos)
+    dots <- Filter(
+      \(call) length(call[[2]]$x) == 2L,
+      find_calls(strip$calls, "C_plotXY")
+    )
+    expect_length(dots, 1L)
+    # col, bg, cex and lwd
+    expect_identical(dots[[1]][[6]], look$ring)
+    expect_identical(dots[[1]][[7]], look$fill)
+    expect_identical(dots[[1]][[8]], look$cex)
+    expect_identical(dots[[1]][[9]], look$lwd)
+  }
+})
+
+test_that("the shading is opaque enough to read, or as asked", {
+  # the last two digits of a color are its opacity
+  read_opacity <- function(...) {
+    strip <- read_strip(...)
+    panel <- Filter(
+      \(call) call[[4]] < strip$frame$usr[4],
+      find_calls(strip$calls, "C_raster")
+    )
+    expect_length(panel, 1L)
+    unique(substr(as.vector(panel[[1]][[2]]), 8, 9))
+  }
+  to_hex <- \(opacity) substr(grDevices::adjustcolor(1, opacity), 8, 9)
+
+  # a flat tint only hints; a ramp has to be read, so it needs weight
+  expect_identical(read_opacity(), to_hex(0.65))
+  expect_identical(read_opacity(shade = "class"), to_hex(0.18))
+  for (shade in c("margin", "class")) {
+    expect_identical(read_opacity(shade = shade, opacity = 0.4), to_hex(0.4))
+  }
+})
+
+test_that("the axes and the key are black, with the common tick", {
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  fit <- fit_paper_stump()
+  figures <- list(
+    margin = \() tutplot_boundary(fit, sets[[1]], resolution = 20),
+    class = \() {
+      tutplot_boundary(fit, sets[[1]], resolution = 20, shade = "class")
+    },
+    inside = \() {
+      tutplot_boundary(
+        fit,
+        sets[[1]],
+        resolution = 20,
+        shade = "class",
+        legend_pos = "topleft"
+      )
+    },
+    panels = \() tutplot_boundaries(fit, sets, resolution = 20),
+    class_panels = \() {
+      tutplot_boundaries(fit, sets, resolution = 20, shade = "class")
+    }
+  )
+  # NULL and NA stand for the default color, black
+  is_black <- function(color) {
+    is.null(color) || is.na(color) || identical(color, "black")
+  }
+  for (name in names(figures)) {
+    calls <- record_calls(figures[[name]]())$calls
+    # the axis titles, and the key's words
+    titles <- find_calls(calls, "C_mtext")
+    words <- find_calls(calls, "C_text")
+    expect_length(titles, 2L)
+    expect_gt(length(words), 0L)
+    # C_mtext takes `col` 9th, C_text 8th
+    colors <- c(lapply(titles, `[[`, 10), lapply(words, `[[`, 9))
+    expect_true(all(vapply(colors, is_black, logical(1))), label = name)
+
+    axes <- find_calls(calls, "C_axis")
+    expect_length(axes, if (endsWith(name, "panels")) 3L else 2L)
+    for (axis in axes) {
+      expect_identical(axis$tcl, tutplot_opts$tcl)
+      expect_identical(axis$mgp, tutplot_opts$mgp)
+      # the line, the ticks and the numbers; a line of `NA` was no line
+      expect_null(c(axis[[13]], axis[[14]], axis$col.axis), label = name)
+    }
+  }
+})
+
+test_that("titles are off unless asked for", {
+  read_titles <- function(...) {
+    titles <- find_calls(read_strip(...)$calls, "C_mtext")
+    vapply(titles, \(call) as.character(call[[2]]), character(1))
+  }
+  # the axis titles
+  expect_identical(read_titles(), feat)
+  expect_identical(read_titles(main = "A title"), c(feat, "A title"))
+  expect_identical(read_titles(subtitle = "A subtitle"), c(feat, "A subtitle"))
+})
+
+test_that("the bar's end labels fall back to 0 and 1 without class names", {
+  d <- altmext_splits$train
+  d$replicate <- as.integer(d$replicate) - 1L
+  fit <- rpart::rpart(
+    replicate ~ power.o + n.o,
+    data = d,
+    # a 0/1 outcome makes rpart infer a regression, which adaboost() refuses
+    method = "class",
+    maxdepth = 1,
+    model = TRUE
+  ) |>
+    adaboost(n_iter = 10, eta = 1, verbose = FALSE, check_inputs = FALSE)
+  out <- record_calls(tutplot_boundary(fit, d, resolution = 20))
+  ends <- c(find_texts(out$calls, "0"), find_texts(out$calls, "1"))
+  expect_length(ends, 2L)
+  # class 0 on the left
+  expect_lt(ends[[1]][[2]]$x, ends[[2]][[2]]$x)
 })
 
 test_that("at full size the bar spans 0.36 of the panel, centered on it", {

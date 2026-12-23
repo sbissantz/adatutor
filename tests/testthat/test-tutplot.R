@@ -20,12 +20,17 @@ stump <- function(formula = replicate ~ power.o + n.o, weights = NULL) {
   do.call(rpart::rpart, args)
 }
 
-# the text and the fonts a PDF draws; callers match bytes, because both tools
-# print UTF-8 and pdf() draws a hyphen as a minus sign
-read_pdf_text <- function(path) {
-  paste(system2("pdftotext", c(path, "-"), stdout = TRUE), collapse = " ")
+# an ensemble on all four predictors, for the importance chart
+boosted_stumps <- function(n_iter = 20) {
+  rpart::rpart(
+    replicate ~ power.o + n.o + effect_size.o + p_value.o,
+    data = altmext_splits$train,
+    method = "class",
+    maxdepth = 1,
+    model = TRUE
+  ) |>
+    adaboost(n_iter = n_iter, eta = 1, verbose = FALSE)
 }
-read_pdf_fonts <- function(path) system2("pdffonts", path, stdout = TRUE)
 
 # record a figure on a device of the manuscript's column size, where the
 # named ticks and their fallback are decided
@@ -84,80 +89,132 @@ test_that("the weighted stump is drawn by passing its fit, not its weights", {
 })
 
 test_that("file = NULL draws on the current device and writes nothing", {
-  wd <- file.path(tempdir(), "tutplot-nofile")
-  dir.create(wd, showWarnings = FALSE)
-  old <- setwd(wd)
+  wd <- local_empty_dir()
   grDevices::pdf(NULL)
-  on.exit(
-    {
-      grDevices::dev.off()
-      setwd(old)
-      unlink(wd, recursive = TRUE)
-    },
-    add = TRUE
-  )
+  on.exit(grDevices::dev.off(), add = TRUE)
 
   tutplot_cstump(stump())
 
   expect_identical(list.files(wd), character(0))
 })
 
-test_that("a path writes one PDF and leaves the open devices as they were", {
-  # no device of our own, on purpose: par() restored after the PDF closed
-  # would land on it, and the stray device would not show. One open here
-  # leaked from an earlier test; close it, so the checks below can still see
-  # a stray device
-  expect_null(grDevices::dev.list(), label = "the devices open at the start")
-  grDevices::graphics.off()
-  df_noholz <- drop_holz()
-  boosted <- rpart::rpart(
-    replicate ~ power.o + n.o + effect_size.o + p_value.o,
-    data = df_noholz,
-    method = "class",
-    maxdepth = 1,
-    model = TRUE
-  ) |>
-    adaboost(n_iter = 5, eta = 1, verbose = FALSE)
-  res <- logo_cv(boosted, data = df_noholz, group = "pid", verbose = FALSE)
-  # every figure that takes `file`
-  figures <- list(
-    tutplot_cstump = \(file) tutplot_cstump(stump(), file = file),
+# every figure function, drawn the cheapest way; `file` is NULL or a path
+list_figures <- function() {
+  stump <- stump()
+  sets <- list(altmext_splits$train, altmext_splits$test)
+  projects <- drop_holz()$pid
+  importance <- gauge(boosted_stumps(n_iter = 5))
+  list(
+    tutplot_cstump = \(file) tutplot_cstump(stump, file = file),
     tutplot_gini = \(file) tutplot_gini(file = file),
     tutplot_updatefactor = \(file) tutplot_updatefactor(file = file),
     tutplot_modelweight = \(file) tutplot_modelweight(file = file),
     tutplot_weightupdate = \(file) tutplot_weightupdate(file = file),
-    tutplot_boundary = function(file) {
-      tutplot_boundary(
-        stump(),
-        data = altmext_splits$train,
-        resolution = 20,
-        file = file
-      )
+    tutplot_importance = \(file) tutplot_importance(importance, file = file),
+    tutplot_logoscheme = \(file) tutplot_logoscheme(projects, file = file),
+    tutplot_gridscheme = \(file) tutplot_gridscheme(projects, file = file),
+    tutplot_logocv = \(file) {
+      tutplot_logocv(nested, bootstrap = FALSE, file = file)
     },
-    tutplot_importance = \(file) {
-      tutplot_importance(gauge(boosted), file = file)
+    tutplot_benchmark = \(file) {
+      tutplot_benchmark(benchmark, bootstrap = FALSE, file = file)
     },
-    tutplot_logoscheme = \(file) tutplot_logoscheme(df_noholz$pid, file = file),
-    tutplot_logocv = \(file) tutplot_logocv(res, bootstrap = FALSE, file = file)
-  )
-
-  for (nm in names(figures)) {
-    f <- tempfile(fileext = ".pdf")
-    before <- grDevices::dev.list()
-    figures[[nm]](f)
-    after <- grDevices::dev.list()
-    # close a stray device before asserting, so it cannot hide the next one
-    for (device in setdiff(after, before)) {
-      grDevices::dev.off(device)
+    tutplot_boundary = \(file) {
+      tutplot_boundary(stump, sets[[1]], resolution = 20, file = file)
+    },
+    tutplot_boundaries = \(file) {
+      tutplot_boundaries(stump, sets, resolution = 20, file = file)
     }
+  )
+}
 
-    expect_identical(
-      after,
-      before,
-      label = paste0("devices after ", nm, "()")
+# the figure functions the package exports, so the tests below miss none
+list_exported_figures <- function() {
+  package <- asNamespace("adatutor")
+  exported <- grep("^tutplot_", getNamespaceExports(package), value = TRUE)
+  # not `tutplot_opts`, a list of settings
+  names(Filter(is.function, mget(exported, envir = package)))
+}
+
+test_that("every figure leaves par() and the devices as it found them", {
+  figures <- list_figures()
+  expect_setequal(names(figures), list_exported_figures())
+  # no device of our own when `file` is set, on purpose: par() restored after
+  # the PDF closed would land on it, and the stray device would not show. One
+  # open here leaked from an earlier test; close it, so the checks below can
+  # still see a stray device
+  expect_null(grDevices::dev.list(), label = "the devices open at the start")
+  grDevices::graphics.off()
+
+  for (name in names(figures)) {
+    # on the caller's device, with settings that are nobody's defaults
+    grDevices::pdf(NULL)
+    graphics::par(
+      mar = c(4, 4, 3, 1),
+      mgp = c(2, 0.7, 0),
+      tcl = -0.4,
+      cex.axis = 0.7,
+      lwd = 1.5
     )
-    expect_gt(file.size(f), 0, label = paste0("the PDF of ", nm, "()"))
-    unlink(f)
+    before <- graphics::par(no.readonly = TRUE)
+    figures[[name]](NULL)
+    after <- graphics::par(no.readonly = TRUE)
+    grDevices::graphics.off()
+    # all but the scale of the panel just drawn
+    kept <- setdiff(names(before), c("usr", "xaxp", "yaxp"))
+    expect_identical(
+      after[kept],
+      before[kept],
+      label = paste0("par() after ", name, "()")
+    )
+
+    # into a file
+    path <- tempfile(fileext = ".pdf")
+    figures[[name]](path)
+    expect_null(
+      grDevices::dev.list(),
+      label = paste0("the devices after ", name, "()")
+    )
+    # close a stray device, so it cannot hide the next one
+    grDevices::graphics.off()
+    expect_gt(file.size(path), 0, label = paste0("the PDF of ", name, "()"))
+    unlink(path)
+  }
+})
+
+test_that("a figure that refuses its input opens no device and no file", {
+  # the first thing each function checks, so a device opened earlier shows
+  refused <- list(
+    tutplot_cstump = list("no tree"),
+    tutplot_gini = list(x_seq = "no proportion"),
+    tutplot_updatefactor = list(alpha = "no weight"),
+    tutplot_modelweight = list(eta = "no rate"),
+    tutplot_weightupdate = list("no data"),
+    tutplot_importance = list("no gauge"),
+    tutplot_logoscheme = list(character()),
+    tutplot_gridscheme = list(character()),
+    tutplot_logocv = list("no result"),
+    tutplot_benchmark = list("no benchmark"),
+    tutplot_boundary = list("no model", altmext),
+    tutplot_boundaries = list("no model", list(altmext, altmext))
+  )
+  expect_setequal(names(refused), list_exported_figures())
+  expect_null(grDevices::dev.list(), label = "the devices open at the start")
+  grDevices::graphics.off()
+
+  for (name in names(refused)) {
+    path <- tempfile(fileext = ".pdf")
+    expect_error(
+      do.call(name, c(refused[[name]], list(file = path))),
+      label = paste0(name, "()")
+    )
+    expect_null(
+      grDevices::dev.list(),
+      label = paste0("the devices after ", name, "()")
+    )
+    grDevices::graphics.off()
+    expect_false(file.exists(path), label = paste0("a file after ", name, "()"))
+    unlink(path)
   }
 })
 
@@ -171,11 +228,9 @@ test_that("`extra` reaches rpart.plot()", {
   tutplot_cstump(stump(), file = f102, extra = 102)
   tutplot_cstump(stump(), file = f100, extra = 100)
 
-  txt <- function(p) system2("pdftotext", c(p, "-"), stdout = TRUE)
   # 102 prints the counts behind each node, 100 prints percentages only
-  expect_false(identical(txt(f102), txt(f100)))
-  expect_true(any(grepl("62 / 89", txt(f102), fixed = TRUE)))
-  expect_false(any(grepl("62 / 89", txt(f100), fixed = TRUE)))
+  expect_match(read_pdf_text(f102), "62 / 89", fixed = TRUE)
+  expect_no_match(read_pdf_text(f100), "62 / 89", fixed = TRUE)
 })
 
 test_that("tutplot_cstump() refuses something that is not an rpart fit", {
@@ -302,9 +357,10 @@ test_that("tutplot_gini() takes no data and leaves par() as it found it", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
 
-  before <- graphics::par(c("mar", "mgp", "tcl", "cex.axis"))
+  keys <- c("mar", "mgp", "tcl", "cex.axis", "bty", "las")
+  before <- graphics::par(keys)
   tutplot_gini()
-  expect_identical(graphics::par(c("mar", "mgp", "tcl", "cex.axis")), before)
+  expect_identical(graphics::par(keys), before)
 
   # every argument has a default, so the figure needs nothing from the caller
   expect_true(all(nzchar(sapply(formals(tutplot_gini), deparse))))
@@ -334,21 +390,18 @@ test_that("tutplot_gini() rejects an x_seq that is not a proportion", {
   expect_error(tutplot_gini(x_seq = "half"))
 })
 
-test_that("tutplot_gini() honors `lwd`", {
-  skip_if_not(nzchar(Sys.which("pdftotext")), "pdftotext not available")
+test_that("tutplot_gini() honors `lwd`, for the curve only", {
+  thin <- record_calls(tutplot_gini(lwd = 1))$calls
+  thick <- record_calls(tutplot_gini(lwd = 6))$calls
 
-  thin <- tempfile(fileext = ".pdf")
-  thick <- tempfile(fileext = ".pdf")
-  on.exit(unlink(c(thin, thick)), add = TRUE)
-
-  tutplot_gini(lwd = 1, file = thin)
-  tutplot_gini(lwd = 6, file = thick)
-
-  # the curve is the only heavy stroke on the page, so a wider one is a bigger
-  # file; the axis text is identical either way
-  expect_gt(file.size(thick), file.size(thin))
-  txt <- function(p) system2("pdftotext", c(p, "-"), stdout = TRUE)
-  expect_identical(txt(thin), txt(thick))
+  changed <- which(!mapply(identical, thin, thick))
+  expect_length(changed, 1L)
+  curve <- list(thin[[changed]], thick[[changed]])
+  expect_identical(curve[[1]][[1]]$name, "C_plotXY")
+  expect_identical(curve[[1]][[3]], "l")
+  # C_plotXY takes `lwd` 8th
+  expect_identical(c(curve[[1]][[9]], curve[[2]][[9]]), c(1, 6))
+  expect_identical(curve[[1]][-9], curve[[2]][-9])
 })
 
 test_that("tutplot_updatefactor() evaluates both points from the curve's own alpha", {
@@ -393,18 +446,9 @@ test_that("tutplot_updatefactor() generalizes past three curves", {
 })
 
 test_that("tutplot_updatefactor() validates alpha and writes nothing by default", {
-  wd <- file.path(tempdir(), "tutplot-uf")
-  dir.create(wd, showWarnings = FALSE)
-  old <- setwd(wd)
+  wd <- local_empty_dir()
   grDevices::pdf(NULL)
-  on.exit(
-    {
-      grDevices::dev.off()
-      setwd(old)
-      unlink(wd, recursive = TRUE)
-    },
-    add = TRUE
-  )
+  on.exit(grDevices::dev.off(), add = TRUE)
 
   expect_error(tutplot_updatefactor(alpha = "big"))
   tutplot_updatefactor()
@@ -415,14 +459,91 @@ test_that("Figure 7 draws one point shape, told apart by color alone", {
   expect_identical(eval(formals(tutplot_updatefactor)$pch), 20)
 
   out <- record_column(tutplot_updatefactor())
-  # the end points: two per curve, at chi = 1 and chi = -1
+  # the end points: two per curve, at chi = 1 and chi = -1, drawn first as
+  # their ring and then as their fill
   ends <- Filter(
     \(call) identical(call[[3]], "p") && identical(call[[2]]$x, c(1, -1)),
     find_calls(out$calls, "C_plotXY")
   )
-  expect_length(ends, 3)
-  expect_identical(vapply(ends, \(call) call[[4]], numeric(1)), c(20, 20, 20))
-  expect_false(anyDuplicated(vapply(ends, \(call) call[[6]], character(1))) > 0)
+  expect_length(ends, 6)
+  expect_identical(vapply(ends, \(call) call[[4]], numeric(1)), rep(20, 6))
+  fills <- vapply(ends[c(FALSE, TRUE)], \(call) call[[6]], character(1))
+  expect_false(anyDuplicated(fills) > 0)
+})
+
+test_that("Figure 7 rings its end points and keys at an unchanged size", {
+  colors <- viridisLite::viridis(3, end = tutplot_opts$viridis_end)
+  out <- record_column(tutplot_updatefactor())
+  marks <- read_marks(out$calls)
+  ends <- marks[abs(marks$x) == 1, ]
+  keys <- marks[abs(marks$x) != 1, ]
+
+  # the ring in the darkened color, at the full size, then the fill. At this
+  # text size symbol 20 has a radius of 1.35 pt at a `cex` of 1, so a ring of
+  # 0.3 line widths, 0.225 pt, takes a sixth
+  expect_identical(ends$col, rep(c(rbind(darken(colors), colors)), each = 2))
+  expect_equal(ends$cex, rep(rep(c(2, 2 - 1 / 6), each = 2), 3))
+  expect_identical(keys$col, c(darken(colors), colors))
+  expect_equal(keys$cex, rep(c(0.9, 0.9 - 1 / 6), each = 3))
+
+  # each key's dot sits in the middle of its line, which keeps the curve's color
+  lines <- find_calls(out$calls, "C_segments")[[1]]
+  expect_equal(keys$x, rep((lines[[2]] + lines[[4]]) / 2, 2))
+  expect_equal(keys$y, rep(lines[[3]], 2))
+  expect_identical(lines$col, colors)
+})
+
+test_that("Figure 7 draws its key dots above the panel, uncut", {
+  out <- record_column(tutplot_updatefactor())
+  keys <- Filter(
+    \(call) identical(call[[3]], "p") && length(call[[2]]$x) == 3L,
+    find_calls(out$calls, "C_plotXY")
+  )
+  # the ring and the fill of the three keys lie in the top margin, where a
+  # call without `xpd = NA` draws nothing
+  expect_length(keys, 2L)
+  top <- find_calls(out$calls, "C_plot_window")[[1]][[3]][2]
+  for (call in keys) {
+    expect_true(all(call[[2]]$y > top))
+    expect_identical(call$xpd, NA)
+  }
+})
+
+test_that("Figure 7 rings solid symbols only", {
+  colors <- viridisLite::viridis(3, end = tutplot_opts$viridis_end)
+  # open, crossed, hollow, and a letter: once each, in the curve's color
+  for (pch in list(1, 4, 21, "a")) {
+    marks <- read_marks(record_column(tutplot_updatefactor(pch = pch))$calls)
+    expect_identical(marks$col, c(rep(colors, each = 2), colors))
+    expect_identical(marks$cex, rep(c(2, 0.9), c(6, 3)))
+  }
+  # side by side: a square, a circle, and a triangle
+  marks <- read_marks(
+    record_column(tutplot_updatefactor(pch = c(15, 1, 17)))$calls
+  )
+  rings <- marks[marks$col %in% darken(colors), ]
+  expect_setequal(rings$pch, c(15, 17))
+  expect_identical(sum(marks$pch == 1), 3L)
+})
+
+test_that("draw_outlined_points() draws a ring of one width", {
+  read_cex <- function(pch, panel_cex = 1) {
+    drawn <- record_calls({
+      graphics::plot.new()
+      graphics::par(cex = panel_cex)
+      draw_outlined_points(0.5, 0.5, pch = pch, cex = 2, colors = "#FDE725")
+    })
+    read_marks(drawn$calls)$cex
+  }
+  # at R's default text size symbol 19 has a radius of 2.7 pt at a `cex` of 1,
+  # so 0.3 line widths, 0.225 pt, take a twelfth. A shape with its sides closer
+  # to the center needs more: the triangle, the diamond, and the small symbol 20
+  shrinkage <- c(1, 1, 1 / 0.78, sqrt(2), 1, 3 / 2) / 12
+  for (i in seq_along(shrinkage)) {
+    expect_equal(read_cex(14 + i), c(2, 2 - shrinkage[i]))
+  }
+  # in a panel with symbols half as large, the ring keeps its width
+  expect_equal(read_cex(19, panel_cex = 0.5), c(2, 2 - 2 / 12))
 })
 
 test_that("Figure 7's legend names the tutorial's curves without numbers", {
@@ -568,16 +689,15 @@ test_that("Figure 7's tick labels are the size of Figure 3's", {
   expect_identical(boundary_cex, tutplot_opts$cex_axis)
 })
 
-test_that("Figure 7 falls back to ordinary ticks and the grid", {
-  # grid() draws its vertical and horizontal lines in one abline() call; the
-  # dashed line at 1 is the other
+test_that("Figure 7 falls back to ordinary ticks, still without a grid", {
+  # the dashed line at 1 is the only abline() call; a grid would be another
   expect_fallback <- function(out) {
     expect_null(out$value$ticks)
     expect_length(find_y_axes(out$calls), 0)
     ablines <- find_calls(out$calls, "C_abline")
-    expect_length(ablines, 2)
-    expect_false(is.null(ablines[[1]][[5]]))
-    expect_identical(ablines[[2]][[4]], 1)
+    expect_length(ablines, 1)
+    expect_identical(ablines[[1]][[4]], 1)
+    expect_null(ablines[[1]][[5]])
   }
 
   # more than three curves
@@ -638,18 +758,9 @@ test_that("tutplot_modelweight() sizes its panel from every curve", {
 })
 
 test_that("tutplot_modelweight() validates eta and writes nothing by default", {
-  wd <- file.path(tempdir(), "tutplot-imp")
-  dir.create(wd, showWarnings = FALSE)
-  old <- setwd(wd)
+  wd <- local_empty_dir()
   grDevices::pdf(NULL)
-  on.exit(
-    {
-      grDevices::dev.off()
-      setwd(old)
-      unlink(wd, recursive = TRUE)
-    },
-    add = TRUE
-  )
+  on.exit(grDevices::dev.off(), add = TRUE)
 
   expect_error(tutplot_modelweight(eta = "fast"))
   tutplot_modelweight()
@@ -939,9 +1050,9 @@ test_that("both dots of a point take its observed class, as in Figure 3", {
 
   expect_identical(w$class, observed)
   # failure purple, success yellow, as tutplot_boundary() fills them; full
-  # color, so a misclassified point is not drawn paler. One dark ring for all
+  # color, so a misclassified point is not drawn paler
   expect_identical(w$fill, palette[observed + 1])
-  expect_identical(w$ring, rep("grey15", 25))
+  expect_identical(w$ring, darken(w$fill))
   expect_identical(
     w$fill,
     style_points(observed, rep(FALSE, 25), palette)$fill
@@ -976,8 +1087,7 @@ test_that("Figure 8's legend names the classes as the boundary legend does", {
   # the only text drawn: no key for D1 and D2
   texts <- lapply(find_calls(out$calls, "C_text"), \(call) call[[3]])
   expect_identical(texts, list(c("Success", "Failure")))
-  # each key in its class's fill, so the labels cannot swap colors, and in the
-  # dots' dark ring
+  # each key in its class's fill, so the labels cannot swap colors
   palette <- viridisLite::viridis(2)
   keys <- Filter(
     \(call) length(call[[2]]$x) == 2 && all(call[[4]] == 21),
@@ -985,27 +1095,26 @@ test_that("Figure 8's legend names the classes as the boundary legend does", {
   )
   expect_length(keys, 1)
   expect_identical(keys[[1]][[7]], rev(palette))
-  expect_identical(keys[[1]][[6]], rep("grey15", 2))
 })
 
-test_that("Figure 8 rings both classes in the same dark ink", {
+test_that("Figure 8 rings each dot thinly in its own darkened color", {
   out <- record_column(tutplot_weightupdate())
   w <- out$value
-  palette <- viridisLite::viridis(2)
-  # both classes are among the points drawn, so one ring color is a finding
+  # both classes are among the points drawn
   expect_setequal(w$class, c(0L, 1L))
 
-  # the ring Figure 3 gives yellow dots, on purple dots too: a white ring
-  # vanishes on the white panel, and the dot looks smaller than its weight
-  dark <- style_points(1L, FALSE, palette)$ring
-  expect_identical(dark, "grey15")
+  # not the white ring Figure 3 gives purple dots: it vanishes on the white
+  # panel, and the dot looks smaller than its weight
+  rings <- ifelse(w$class == 1L, "#B6A61A", "#30003C")
   dots <- Filter(
     \(call) identical(call[[4]], 21) && length(call[[2]]$x) == 25,
     find_calls(out$calls, "C_plotXY")
   )
   expect_length(dots, 2)
+  # C_plotXY takes `col` 5th and `lwd` 8th
   for (call in dots) {
-    expect_identical(call[[6]], rep(dark, 25))
+    expect_identical(call[[6]], rings)
+    expect_identical(call[[9]], 0.3)
   }
   # and the legend keys, so a key matches the dots it names
   keys <- Filter(
@@ -1013,7 +1122,26 @@ test_that("Figure 8 rings both classes in the same dark ink", {
     find_calls(out$calls, "C_plotXY")
   )
   expect_length(keys, 1)
-  expect_identical(keys[[1]][[6]], rep(dark, 2))
+  expect_identical(keys[[1]][[6]], c("#B6A61A", "#30003C"))
+  expect_identical(keys[[1]][[9]], c(0.3, 0.3))
+})
+
+test_that("Figure 8 sizes each bubble by area and by `scaling`", {
+  read_sizes <- function(...) {
+    out <- record_column(tutplot_weightupdate(...))
+    dots <- Filter(
+      \(call) identical(call[[4]], 21) && length(call[[2]]$x) == 25,
+      find_calls(out$calls, "C_plotXY")
+    )
+    list(value = out$value, d1 = dots[[1]][[8]], d2 = dots[[2]][[8]])
+  }
+  sizes <- read_sizes()
+  weights <- sizes$value
+  # a point at its starting weight draws at `scaling`; one with four times the
+  # weight would draw at twice the diameter, so at four times the area
+  expect_equal(sizes$d1, rep(1.5, 25))
+  expect_equal(sizes$d2, 1.5 * sqrt(weights$d2 / weights$d1)[1:25])
+  expect_equal(read_sizes(scaling = 3)$d2, 2 * sizes$d2)
 })
 
 test_that("the boundary figure keeps its white ring on purple dots", {
@@ -1161,21 +1289,53 @@ test_that("run_round_one() hands back a real chi, so nothing is derived", {
   expect_true(all(r$chi %in% c(-1, 1)))
 })
 
-test_that("tutplot_weightupdate() ticks every point and numbers every fifth", {
-  out <- record_calls(tutplot_weightupdate())
-  # side 1 with tick positions: plot() also records its own x axis, without
-  # positions, which `xaxt = "n"` suppresses
-  x_axes <- Filter(
-    \(call) identical(call[[2]], 1) && !is.null(call[[3]]),
-    find_calls(out$calls, "C_axis")
-  )
-  at <- lapply(x_axes, \(call) call[[3]])
-  numbered <- vapply(x_axes, \(call) !isFALSE(call[[4]]), logical(1))
+test_that("tutplot_weightupdate() numbers every tick, for any number of points", {
+  read_x_ticks <- function(n) {
+    calls <- record_calls(tutplot_weightupdate(n = n))$calls
+    # side 1 with tick positions: plot() also records its own x axis, without
+    # positions, which `xaxt = "n"` suppresses
+    x_axes <- Filter(
+      \(call) identical(call[[2]], 1) && !is.null(call[[3]]),
+      find_calls(calls, "C_axis")
+    )
+    # one axis with its own numbers: no second one with bare ticks
+    expect_length(x_axes, 1L)
+    expect_true(x_axes[[1]][[4]])
+    x_axes[[1]][[3]]
+  }
+  # fewer than five points once stopped after the device was open
+  for (n in 1:4) {
+    expect_equal(read_x_ticks(n), 1)
+  }
+  expect_equal(read_x_ticks(5), c(1, 5))
+  expect_equal(read_x_ticks(11), c(1, 5, 10))
+  expect_equal(read_x_ticks(25), c(1, seq(5, 25, 5)))
+})
 
-  # the numbers stay at 1, 5, 10, ...
-  expect_identical(at[numbered], list(c(1, seq(5, 25, 5))))
-  # and a short tick without a number sits under each of the 25 points
-  expect_identical(at[!numbered], list(seq_len(25)))
+test_that("each tick at column size prints its number, once", {
+  skip_if_not(nzchar(Sys.which("pdftotext")), "pdftotext not available")
+  # axis() leaves out a number that comes too close to the one before
+  read_numbers <- function(draw) {
+    path <- tempfile(fileext = ".pdf")
+    on.exit(unlink(path), add = TRUE)
+    draw(path)
+    words <- strsplit(read_pdf_text(path), "[[:space:]]+", useBytes = TRUE)
+    sort(grep("^[0-9.]+$", words[[1]], value = TRUE, useBytes = TRUE))
+  }
+  tenths <- sprintf("%.1f", 0:10 / 10)
+  expect_identical(
+    read_numbers(\(file) tutplot_gini(file = file)),
+    sort(c(tenths, tenths[1:6]))
+  )
+  expect_identical(
+    read_numbers(\(file) tutplot_weightupdate(file = file)),
+    sort(c(1, 5, 10, 15, 20, 25, "0", "0.0049", "0.0071", "0.0132"))
+  )
+  # three points: the first is numbered, and the others have no tick
+  expect_identical(
+    read_numbers(\(file) tutplot_weightupdate(n = 3, file = file)),
+    sort(c("1", "0", "0.0049", "0.0071", "0.0132"))
+  )
 })
 
 test_that("the mark follows marked_eta, whatever the reader sets", {
@@ -1358,12 +1518,6 @@ test_that("tutplot_opts is a reference, not a switch", {
   g <- tempfile(fileext = ".pdf")
   on.exit(unlink(c(f, g)), add = TRUE)
 
-  size <- function(p) {
-    # pdfinfo prints dates in the system encoding; match bytes, not characters
-    out <- system2("pdfinfo", p, stdout = TRUE)
-    sub(".*: *", "", grep("^Page size", out, value = TRUE, useBytes = TRUE))
-  }
-
   # the surprising half of the design, so assert it rather than only say it:
   # R resolves a default inside the package, not in the caller's environment
   tutplot_gini(file = f)
@@ -1379,58 +1533,331 @@ test_that("tutplot_opts is a reference, not a switch", {
   tutplot_gini(file = g)
 
   # the shadowed copy changed nothing
-  expect_identical(size(g), size(f))
-  expect_match(size(f), "^240 x 201")
+  expect_identical(read_page_size(g), read_page_size(f))
+  expect_equal(read_page_size(f), c(240, 201))
 
   # passing the value is what works
   h <- tempfile(fileext = ".pdf")
   on.exit(unlink(h), add = TRUE)
   tutplot_gini(file = h, width = tutplot_opts$col[["width"]], height = 6)
-  expect_false(identical(size(h), size(f)))
+  expect_equal(read_page_size(h), 72 * c(99, 6))
 })
 
 test_that("set_figure_par() restores what it found, both ways", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
 
-  keys <- c("mar", "mgp", "tcl", "cex.axis")
+  keys <- c("mar", "mgp", "tcl", "cex.axis", "bty", "las")
   for (leg in c(TRUE, FALSE)) {
     before <- graphics::par(keys)
     op <- set_figure_par(reserve_legend = leg)
     # it set what the object says
     want <- if (leg) tutplot_opts$mar_legend else tutplot_opts$mar_plain
     expect_identical(graphics::par("mar"), want)
+    # no box, and horizontal numbers
+    expect_identical(graphics::par("bty"), "n")
+    expect_equal(graphics::par("las"), 1)
     graphics::par(op)
     expect_identical(graphics::par(keys), before)
   }
 })
 
-test_that("each figure asks for the margins it needs", {
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off(), add = TRUE)
+test_that("only a figure with a key above its panel reserves room for one", {
+  figures <- list_figures()
+  tops <- c(
+    tutplot_updatefactor = 3,
+    tutplot_modelweight = 3,
+    tutplot_weightupdate = 3,
+    tutplot_gini = 1.9,
+    tutplot_importance = 1.9,
+    tutplot_logocv = 1.9,
+    tutplot_benchmark = 1.9
+  )
+  for (name in names(tops)) {
+    panels <- record_calls(figures[[name]](NULL))$panels
+    expect_length(panels, 1L)
+    expect_equal(
+      panels[[1]]$mar[3],
+      tops[[name]],
+      label = paste0("the top margin of ", name, "()")
+    )
+  }
+})
 
-  # gini, importance and logocv have no legend above the panel; the other
-  # three do. The importance chart sets its margins in the helper that
-  # tutplot_importance() and plot.gauge() share
-  body_of <- function(f) paste(deparse(body(f)), collapse = " ")
-  for (f in list(tutplot_gini, draw_importance, tutplot_logocv)) {
-    expect_match(
-      body_of(f),
-      "set_figure_par(reserve_legend = FALSE)",
-      fixed = TRUE
+# every figure that has axes, and the two plot() methods that share their code
+list_axis_figures <- function() {
+  figures <- list_figures()
+  # a tree and two schemes
+  without <- c("tutplot_cstump", "tutplot_logoscheme", "tutplot_gridscheme")
+  importance <- gauge(boosted_stumps(n_iter = 5))
+  c(
+    figures[setdiff(names(figures), without)],
+    list(
+      plot.gauge = \(file) plot(importance),
+      plot.logo_cv = \(file) plot(nested),
+      # their second form, with ordinary ticks in place of named ones
+      "tutplot_updatefactor() of four curves" = \(file) {
+        tutplot_updatefactor(alpha = c(0.8, 0.6, 0.4, 0.2))
+      },
+      "tutplot_weightupdate() of five weights" = \(file) {
+        d2 <- rep(c(0.004, 0.006, 0.008, 0.01), length.out = 141)
+        tutplot_weightupdate(d1 = rep(1 / 141, 141), d2 = d2)
+      }
     )
-  }
-  for (f in list(
-    tutplot_updatefactor,
-    tutplot_modelweight,
-    tutplot_weightupdate
-  )) {
-    expect_match(
-      body_of(f),
-      "set_figure_par(reserve_legend = TRUE)",
-      fixed = TRUE
+  )
+}
+
+test_that("no figure draws a box or a grid", {
+  figures <- list_axis_figures()
+  for (name in names(figures)) {
+    drawn <- record_column(figures[[name]](NULL))
+    # plot() calls box() under its box type, which draws nothing for "n"
+    boxes <- vapply(
+      find_calls(drawn$calls, "C_box"),
+      \(call) call$bty %||% drawn$panels[[1]]$bty,
+      character(1)
     )
+    expect_true(all(boxes == "n"), label = paste("no box in", name))
+
+    # grid() and abline() record the same call, which takes `h` 3rd and `v`
+    # 4th. The one line allowed is the dashed one at a factor of 1
+    ablines <- find_calls(drawn$calls, "C_abline")
+    heights <- unlist(lapply(ablines, `[[`, 4))
+    expected <- if (startsWith(name, "tutplot_updatefactor")) 1
+    expect_identical(heights, expected, label = paste("the lines in", name))
+    expect_null(unlist(lapply(ablines, `[[`, 5)), label = name)
   }
+})
+
+test_that("all axes share one tick, one line width and horizontal numbers", {
+  figures <- list_axis_figures()
+  for (name in names(figures)) {
+    drawn <- record_column(figures[[name]](NULL))
+    axes <- find_calls(drawn$calls, "C_axis")
+    expect_gt(length(axes), 1L)
+    for (axis in axes) {
+      # what the call sets itself, or what holds in its panel
+      read <- function(key) axis[[key]] %||% drawn$panels[[1]][[key]]
+      label <- paste("side", axis[[2]], "of", name)
+      expect_equal(read("las"), 1, label = paste("`las` on", label))
+      expect_identical(
+        read("tcl"),
+        tutplot_opts$tcl,
+        label = paste("`tcl` on", label)
+      )
+      # C_axis takes `labels` 3rd, `lwd` 10th, `lwd.ticks` 11th, `col` 12th and
+      # `col.ticks` 13th after its name; NULL is the black of the text
+      expect_false(isFALSE(axis[[4]]), label = paste("bare ticks on", label))
+      expect_identical(c(axis[[11]], axis[[12]]), c(1, 1), label = label)
+      expect_null(c(axis[[13]], axis[[14]], axis$col.axis), label = label)
+      # plot() of a logo_cv() result keeps R's own distance and text size
+      if (name != "plot.logo_cv") {
+        expect_identical(read("mgp")[2], tutplot_opts$mgp[2], label = label)
+        expect_identical(
+          read("cex.axis"),
+          tutplot_opts$cex_axis,
+          label = label
+        )
+      }
+    }
+  }
+})
+
+test_that("a category axis is one T per category, cut two ticks wide", {
+  figures <- list_axis_figures()
+  sides <- c(
+    tutplot_logocv = 1,
+    tutplot_benchmark = 1,
+    plot.logo_cv = 1,
+    tutplot_importance = 2,
+    plot.gauge = 2
+  )
+  # in inches: a quarter of a text line of 9 points, set 1.2 apart
+  tick <- 0.25 * 9 * 1.2 / 72
+  for (name in names(sides)) {
+    side <- sides[[name]]
+    drawn <- record_column(figures[[name]](NULL))
+    marks <- read_category_axis(drawn$calls, side)
+
+    # the panel's edges in user units, and user units per inch, for x and y
+    window <- find_calls(drawn$calls, "C_plot_window")[[1]]
+    widen <- \(limits) limits + c(-1, 1) * 0.04 * diff(limits)
+    x <- if (identical(window$xaxs, "i")) window[[2]] else widen(window[[2]])
+    y <- widen(window[[3]])
+    per_inch <- c(diff(x), diff(y)) / drawn$panels[[1]]$pin
+    along <- per_inch[side]
+    across <- per_inch[3 - side]
+
+    # one T at each label, on the edge of the panel
+    labeled <- Filter(
+      \(call) isFALSE(call[[5]]),
+      find_calls(drawn$calls, "C_axis")
+    )
+    expect_length(labeled, 1L)
+    expect_identical(labeled[[1]][[2]], side)
+    expect_equal(marks$at, as.numeric(labeled[[1]][[3]]), label = name)
+    expect_length(labeled[[1]][[4]], nrow(marks))
+    expect_equal(marks$edge, rep(c(y[1], x[1])[side], nrow(marks)))
+
+    # the line fills the slot but for one tick at each end
+    expect_equal(
+      (marks$at - marks$from) / along,
+      rep(0.5 / along - tick, nrow(marks))
+    )
+    expect_equal(
+      (marks$to - marks$at) / along,
+      rep(0.5 / along - tick, nrow(marks))
+    )
+    cuts <- (marks$from[-1] - marks$to[-nrow(marks)]) / along
+    expect_equal(cuts, rep(2 * tick, nrow(marks) - 1L), label = name)
+    # and the stem points away from the panel, one tick long
+    expect_equal((marks$edge - marks$tip) / across, rep(tick, nrow(marks)))
+  }
+})
+
+test_that("draw_category_axis() keeps only the stems of very narrow slots", {
+  draw <- function(n) {
+    drawn <- record_column({
+      set_figure_par()
+      graphics::plot.new()
+      graphics::plot.window(xlim = c(0.5, n + 0.5), ylim = c(0, 1))
+      draw_category_axis(1, at = seq_len(n), labels = seq_len(n))
+    })
+    read_category_axis(drawn$calls, side = 1)
+  }
+  # 100 slots in a column are narrower than the cut: no line turned around
+  narrow <- draw(100)
+  expect_identical(narrow$from, narrow$at)
+  expect_identical(narrow$to, narrow$at)
+  expect_true(all(narrow$tip < narrow$edge))
+  # and a single category has its T
+  single <- draw(1)
+  expect_true(single$from < 1 && single$to > 1)
+})
+
+test_that("a stem is as long as a tick of axis(), whatever the line height", {
+  # the lengths of a stem and a tick on the x-axis, read from the PDF
+  read_lengths <- function(...) {
+    path <- tempfile(fileext = ".pdf")
+    on.exit(unlink(path), add = TRUE)
+    grDevices::pdf(path, width = 5, height = 5, compress = FALSE)
+    graphics::par(...)
+    graphics::plot.new()
+    graphics::plot.window(xlim = c(0.5, 3.5), ylim = c(0, 1))
+    draw_category_axis(1, at = 1:3, labels = letters[1:3])
+    graphics::axis(3, at = 1:3)
+    grDevices::dev.off()
+    lines <- grep(" l +S$", readLines(path, warn = FALSE), value = TRUE)
+    ends <- lapply(strsplit(lines, "[^0-9.-]+"), \(x) as.numeric(x[1:4]))
+    upright <- Filter(\(x) x[1] == x[3], ends)
+    expect_length(upright, 6L)
+    vapply(upright, \(x) abs(x[2] - x[4]), numeric(1))
+  }
+  settings <- list(
+    list(tcl = -0.25),
+    list(tcl = -0.25, mex = 0.7),
+    list(tcl = -0.5, mfrow = c(2, 2))
+  )
+  for (setting in settings) {
+    lengths <- do.call(read_lengths, setting)
+    # the PDF rounds to a hundredth of a point
+    expect_lt(diff(range(lengths)), 0.021)
+  }
+})
+
+test_that("the y-axis title keeps its distance from horizontal numbers", {
+  # the figures with an ordinary title; the boundary figures place their own
+  figures <- list_axis_figures()
+  boundaries <- startsWith(names(figures), "tutplot_bound")
+  lying <- names(figures) %in% c("tutplot_importance", "plot.gauge")
+  figures <- figures[!boundaries & !lying]
+  # wider numbers than any other
+  figures$"tutplot_logocv() of a count" <- \(file) {
+    res <- nested
+    res$estimates[, "tp"] <- c(0, 1000, 5000, 9000, 9999, 12000, 100)
+    tutplot_logocv(res, metric = "tp", bootstrap = FALSE)
+  }
+  for (name in names(figures)) {
+    drawn <- record_column(figures[[name]](NULL))
+    panel <- drawn$panels[[1]]
+    titles <- Filter(
+      \(call) !is.null(call[[5]]) && !identical(call[[5]], ""),
+      find_calls(drawn$calls, "C_title")
+    )
+    expect_length(titles, 1L)
+    line <- titles[[1]][[6]]
+
+    # the numbers on the axis: named, placed, or left to plot()
+    axis <- find_y_axes(drawn$calls)
+    numbers <- if (!length(axis)) {
+      limits <- find_calls(drawn$calls, "C_plot_window")[[1]][[3]]
+      format(grDevices::axisTicks(find_panel_range(limits), log = FALSE))
+    } else if (is.character(axis[[1]][[4]])) {
+      axis[[1]][[4]]
+    } else {
+      format(axis[[1]][[3]], trim = TRUE)
+    }
+    sizes <- record_column({
+      graphics::par(panel["cex.axis"])
+      c(
+        max(graphics::strwidth(numbers, "inches", graphics::par("cex.axis"))),
+        max(graphics::strheight(numbers, "inches", graphics::par("cex.axis")))
+      )
+    })$value
+    # in lines of 9 points, set 1.2 apart: from the numbers to the title, as
+    # far as from rotated numbers to a title in its usual place
+    sizes <- sizes / (9 * 1.2 / 72)
+    expect_equal(
+      line - panel$mgp[2] - sizes[1],
+      panel$mgp[1] - panel$mgp[2] - sizes[2],
+      label = paste("the title's distance in", name)
+    )
+    # the margin grew by the same length, and by no more
+    usual <- if (name == "plot.logo_cv") 5.1 else tutplot_opts$mar_plain[2]
+    expect_equal(panel$mar[2] - usual, line - panel$mgp[1], label = name)
+  }
+})
+
+test_that("measure_plain_shift() measures the numbers plot() draws", {
+  record_column({
+    set_figure_par()
+    limits <- list(c(0, 0.5), c(0, 2.65), c(-3, 120), c(0, 0.0021), c(1, 1))
+    for (ylim in limits) {
+      expected <- measure_plain_shift(ylim)
+      plot(NULL, xlim = c(0, 1), ylim = ylim)
+      drawn <- format(graphics::axTicks(2), trim = TRUE)
+      if (diff(ylim) > 0) {
+        expect_equal(expected, measure_tick_labels(drawn)$shift)
+      }
+      expect_true(is.finite(expected) && expected >= 0)
+    }
+  })
+  # wide numbers move the title further than narrow ones
+  shifts <- record_column({
+    set_figure_par()
+    c(measure_plain_shift(c(0, 1)), measure_plain_shift(c(0, 1e4)))
+  })$value
+  expect_gt(shifts[2], shifts[1])
+  # no ticks, no room
+  expect_identical(measure_tick_labels(character())$shift, 0)
+})
+
+test_that("no curve cuts the marked dot of tutplot_modelweight()", {
+  calls <- record_column(tutplot_modelweight())$calls
+  drawn <- Filter(
+    \(call) identical(call[[1]]$name, "C_plotXY") && length(call[[2]]$x) > 0L,
+    calls
+  )
+  # C_plotXY takes the type 2nd: three curves, then the dot
+  types <- vapply(drawn, \(call) call[[3]], character(1))
+  expect_identical(types, c("l", "l", "l", "p"))
+  dot <- drawn[[4]]
+  expect_length(dot[[2]]$x, 1L)
+  expect_identical(dot[[4]], 19)
+  expect_identical(dot[[6]], "gray20")
+  # its dashed lines still lie under the curves
+  names <- vapply(calls, \(call) call[[1]]$name, character(1))
+  expect_lt(which(names == "C_segments")[2], which(names == "C_plotXY")[2])
 })
 
 test_that("tutplot_boundary() draws at the manuscript's full text width", {
@@ -1439,21 +1866,10 @@ test_that("tutplot_boundary() draws at the manuscript's full text width", {
   g <- tempfile(fileext = ".pdf")
   on.exit(unlink(c(f, g)), add = TRUE)
 
-  pts <- function(p) {
-    # pdfinfo prints dates in the system encoding; match bytes, not characters
-    out <- system2("pdfinfo", p, stdout = TRUE)
-    v <- sub(
-      ".*: *",
-      "",
-      grep("^Page size", out, value = TRUE, useBytes = TRUE)
-    )
-    as.numeric(regmatches(v, gregexpr("[0-9.]+", v))[[1]])[1:2]
-  }
-
   tutplot_boundary(stump(), data = altmext_splits$train, file = f)
   # derived from the object rather than hardcoded, so the two cannot disagree
   expect_equal(
-    round(pts(f)),
+    round(read_page_size(f)),
     unname(round(tutplot_opts$full * 72)),
     tolerance = 1
   )
@@ -1461,7 +1877,7 @@ test_that("tutplot_boundary() draws at the manuscript's full text width", {
   # `full`, not `col` -- this is the assertion that catches the two being
   # crossed, since both are plausible page sizes on their own
   tutplot_gini(file = g)
-  expect_gt(pts(f)[1], pts(g)[1])
+  expect_gt(read_page_size(f)[1], read_page_size(g)[1])
 })
 
 test_that("tutplot_boundary() takes either learner, and writes no file", {
@@ -1807,6 +2223,595 @@ test_that("Figure 1's first column draws each project as its test box does", {
   expect_setequal(read_ink(nms_drawn), c("white", "grey15"))
 })
 
+# a scheme at its manuscript size: its return value, and one row per box and
+# per label, in drawing order
+read_scheme_marks <- function(..., draw_scheme = tutplot_logoscheme) {
+  drawn <- record_calls(
+    draw_scheme(...),
+    width = tutplot_opts$full[["width"]],
+    height = tutplot_opts$full[["height"]],
+    pointsize = tutplot_opts$pointsize
+  )
+  boxes <- lapply(find_calls(drawn$calls, "C_polygon"), function(call) {
+    data.frame(
+      left = min(call[[2]]),
+      right = max(call[[2]]),
+      bottom = min(call[[3]]),
+      top = max(call[[3]]),
+      fill = call[[4]],
+      edge = call[[5]],
+      lwd = call$lwd
+    )
+  })
+  labels <- lapply(find_calls(drawn$calls, "C_text"), function(call) {
+    data.frame(
+      x = call[[2]]$x,
+      y = call[[2]]$y,
+      label = call[[3]],
+      size = call[[8]],
+      ink = call[[9]]
+    )
+  })
+  window <- find_calls(drawn$calls, "C_plot_window")[[1]]
+  list(
+    value = drawn$value,
+    boxes = do.call(rbind, boxes),
+    labels = do.call(rbind, labels),
+    xlim = window[[2]],
+    ylim = window[[3]]
+  )
+}
+
+# the seven projects in the order of the nested figure, HOLZ out of place
+seven <- c("eerp", "holz", "ml1", "ml2", "ml3", "rpp", "ssrp")
+
+test_that("tutplot_logoscheme() draws a thin edge on every box", {
+  six <- setdiff(seven, "holz")
+  boxes <- read_scheme_marks(altmext$pid, levels = six)$boxes
+
+  # six projects, 36 test and training boxes, six performance boxes
+  expect_identical(nrow(boxes), 48L)
+  expect_false(anyNA(boxes$edge))
+  # half of R's default width
+  expect_identical(unique(boxes$lwd), 0.5)
+
+  # EERP's #440154 by hand, without the fractions, which rgb() drops: the full
+  # boxes times 0.72; the pale ones, at 22 percent over white, #D5C7D9 times
+  # 0.85
+  expect_identical(unique(boxes$edge[boxes$fill == "#440154FF"]), "#30003C")
+  expect_identical(unique(boxes$edge[boxes$fill == "#44015438"]), "#B5A9B8")
+
+  # every edge is darker than its fill on white paper, by one share for the
+  # full boxes and another for the pale ones
+  channels <- grDevices::col2rgb(boxes$fill, alpha = TRUE)
+  alpha <- rep(channels["alpha", ] / 255, each = 3)
+  on_paper <- channels[1:3, ] * alpha + 255 * (1 - alpha)
+  pale <- endsWith(boxes$fill, "38")
+  expect_identical(sum(pale), 30L)
+  shares <- rep(ifelse(pale, 0.85, 0.72), each = 3)
+  # to two steps of 255: a pale edge loses its fraction twice
+  expect_lt(
+    max(abs(grDevices::col2rgb(boxes$edge) - on_paper * shares)),
+    2
+  )
+})
+
+test_that("tutplot_logoscheme(nested) draws the inner folds in small", {
+  plain <- read_scheme_marks(altmext$pid, levels = seven)
+  marks <- read_scheme_marks(altmext$pid, levels = seven, nested = TRUE)
+  expect_identical(marks$value, plain$value)
+  boxes <- marks$boxes
+  # the same thin edge everywhere
+  expect_false(anyNA(boxes$edge))
+  expect_identical(unique(boxes$lwd), 0.5)
+
+  # only the panels are blue-gray, and only the inner boxes narrow
+  tinted <- boxes$fill == "#EAEEF4"
+  narrow <- boxes$right - boxes$left < 0.5
+  panels <- boxes[tinted, ]
+  small <- boxes[narrow, ]
+  # a panel above and one below each test box, none past the outer rows
+  expect_identical(nrow(panels), 12L)
+  expect_identical(unique(panels$edge), "#8E9BB0")
+
+  rows <- boxes[seq_along(seven), ]
+  colors <- grDevices::col2rgb(color_projects(seven))
+  blend <- function(share) {
+    grDevices::rgb(t(colors * share + 255 * (1 - share)), maxColorValue = 255)
+  }
+  for (j in seq_along(seven)) {
+    label <- paste("iteration", j)
+    # the panels span the rows of the first column that they stand for
+    panel <- panels[panels$left > j - 0.5 & panels$right < j + 0.5, ]
+    above <- if (j > 1) c(rows$bottom[j - 1], rows$top[1])
+    below <- if (j < 7) c(rows$bottom[7], rows$top[j + 1])
+    expect_equal(
+      c(rbind(panel$bottom, panel$top)),
+      c(above, below),
+      label = paste("the panels of", label)
+    )
+
+    # six folds side by side, each with a box for every project but the test
+    # project, inside the panel
+    others <- setdiff(seq_along(seven), j)
+    inner <- small[small$left > j - 0.5 & small$right < j + 0.5, ]
+    expect_identical(nrow(inner), 36L, label = paste("the boxes of", label))
+    expect_equal(inner$bottom, rep(rows$bottom[others] + 0.007, 6))
+    expect_equal(inner$top, rep(rows$top[others] - 0.007, 6))
+    share <- (panel$right[1] - panel$left[1] - 2 * 0.022) / 6
+    starts <- panel$left[1] + 0.022 + (0:5) * share
+    expect_equal(inner$left, rep(starts + 0.008, each = 6))
+    expect_equal(inner$right, rep(starts + share - 0.008, each = 6))
+
+    # each project is held out in one fold, in row order, and stronger there
+    held_out <- c(diag(6)) == 1
+    expect_identical(
+      inner$fill,
+      ifelse(held_out, blend(0.6)[others], blend(0.22)[others]),
+      label = paste("the fills of", label)
+    )
+    # each edge is a darker shade of its own fill
+    expect_identical(
+      inner$edge,
+      ifelse(held_out, darken(inner$fill), darken(inner$fill, by = 0.85)),
+      label = paste("the edges of", label)
+    )
+    # painted first, or a panel would hide the small boxes on it
+    expect_lt(
+      max(as.integer(rownames(panel))),
+      min(as.integer(rownames(inner)))
+    )
+  }
+
+  # EERP's #440154 by hand, without the fractions: at 60 percent over white,
+  # and its edge at 0.72; at 22 percent, and its edge at 0.85
+  expect_identical(unique(small$edge[small$fill == "#8E6698"]), "#66496D")
+  expect_identical(unique(small$edge[small$fill == "#D5C7D9"]), "#B5A9B8")
+
+  # all else is as in the plain scheme, without its training boxes and labels
+  expect_equal(
+    boxes[!tinted & !narrow, ],
+    plain$boxes[!endsWith(plain$boxes$fill, "38"), ],
+    ignore_attr = "row.names"
+  )
+  expect_equal(
+    marks$labels,
+    plain$labels[plain$labels$label != "Training", ],
+    ignore_attr = "row.names"
+  )
+})
+
+test_that("tutplot_logoscheme(last) moves one project and no other color", {
+  six <- setdiff(seven, "holz")
+  yellow <- "#FDE725FF"
+  # the first column's boxes: each project's color, top to bottom
+  read_colors <- function(marks) {
+    levels <- marks$value$levels
+    stats::setNames(marks$boxes$fill[seq_along(levels)], levels)
+  }
+
+  for (nested in c(FALSE, TRUE)) {
+    marks <- read_scheme_marks(
+      altmext$pid,
+      levels = seven,
+      nested = nested,
+      last = "holz"
+    )
+    expect_identical(marks$value$levels, c(six, "holz"))
+    expect_identical(names(marks$value$n), c(six, "holz"))
+    expect_identical(marks$value$n[["holz"]], sum(altmext$pid == "holz"))
+    # as in the figure without HOLZ, and as tutplot_logocv(last) draws them
+    expect_identical(
+      read_colors(marks),
+      c(color_projects(six), holz = yellow)
+    )
+    # the last row and the last iteration are HOLZ
+    names_drawn <- marks$labels$label[marks$labels$x == -0.07]
+    expect_identical(names_drawn, toupper(c(six, "holz")))
+    results <- grep("^Performance", marks$labels$label, value = TRUE)
+    expect_identical(results[7], "Performance\nHOLZ")
+    # its test and performance boxes take the yellow and its edge, too
+    holz <- marks$boxes[marks$boxes$fill == yellow, ]
+    expect_identical(nrow(holz), 3L)
+    expect_identical(unique(holz$edge), "#B6A61A")
+    # the pale and the small boxes follow, too
+    colors <- c(color_projects(six), yellow)
+    narrow <- marks$boxes$right - marks$boxes$left < 0.5
+    pale <- endsWith(marks$boxes$fill, "38")
+    expect_setequal(
+      marks$boxes$fill[if (nested) narrow else pale],
+      if (nested) {
+        c(fade_color(colors, 0.6), fade_color(colors, 0.22))
+      } else {
+        grDevices::adjustcolor(colors, alpha.f = 0.22)
+      }
+    )
+    # row heights move with the project; one that is last anyway only changes
+    # its color
+    in_place <- c(six, "holz")
+    drawn <- read_scheme_marks(altmext$pid, levels = in_place, nested = nested)
+    expect_equal(marks$value, drawn$value)
+    expect_equal(
+      read_scheme_marks(
+        altmext$pid,
+        levels = in_place,
+        nested = nested,
+        last = "holz"
+      ),
+      marks
+    )
+  }
+
+  # the others keep the order given, here not the alphabetical one
+  expect_identical(
+    read_scheme_marks(
+      altmext$pid,
+      levels = c("rpp", "holz", "eerp", "ssrp"),
+      last = "holz"
+    )$value$levels,
+    c("rpp", "eerp", "ssrp", "holz")
+  )
+
+  # without `levels`, the others keep the order they have without `last`
+  given <- unique(altmext$pid)
+  moved <- read_scheme_marks(altmext$pid, last = given[1])
+  expect_identical(moved$value$levels, c(given[-1], given[1]))
+  expect_identical(
+    read_colors(moved),
+    c(color_projects(given[-1]), stats::setNames(yellow, given[1]))
+  )
+  # a project that is last anyway only changes its color
+  expect_identical(
+    read_scheme_marks(altmext$pid, levels = seven, last = "ssrp")$value,
+    read_scheme_marks(altmext$pid, levels = seven)$value
+  )
+})
+
+test_that("tutplot_logoscheme() checks `nested` and `last` before it draws", {
+  path <- tempfile(fileext = ".pdf")
+  on.exit(unlink(path), add = TRUE)
+  devices <- grDevices::dev.list()
+  # `file` is set, so a check that comes too late leaves a file or a device
+  expect_refused <- function(..., message) {
+    expect_error(
+      tutplot_logoscheme(altmext$pid, ..., file = path),
+      message,
+      fixed = TRUE
+    )
+    expect_false(file.exists(path))
+    expect_identical(grDevices::dev.list(), devices)
+  }
+
+  for (nested in list(NA, "yes", NULL, c(TRUE, TRUE))) {
+    expect_refused(nested = nested, message = "must be `TRUE` or `FALSE`")
+  }
+  # with one of two projects held out, the inner LOGO-CV has only one left
+  expect_refused(
+    levels = c("rpp", "holz"),
+    nested = TRUE,
+    message = "needs at least three projects"
+  )
+
+  # names match by case, as in the data, and must be in the figure
+  for (last in list("HOLZ", "nope", NA, c("eerp", "rpp"), character(0))) {
+    expect_refused(
+      levels = seven,
+      last = last,
+      message = "one project in the figure: eerp, holz, ml1, ml2, ml3, rpp, ssrp."
+    )
+  }
+  expect_refused(
+    levels = c("eerp", "ml1", "rpp"),
+    last = "holz",
+    message = "one project in the figure: eerp, ml1, rpp."
+  )
+
+  # three projects are enough: two folds of two boxes in each iteration, next
+  # to four panels and three boxes each for projects, tests and results
+  marks <- read_scheme_marks(
+    altmext$pid,
+    levels = c("ml1", "rpp", "holz"),
+    nested = TRUE
+  )
+  expect_identical(nrow(marks$boxes), 25L)
+})
+
+test_that("tutplot_gridscheme() draws one small LOGO-CV per setting", {
+  six <- setdiff(seven, "holz")
+  marks <- read_scheme_marks(
+    altmext$pid,
+    levels = six,
+    draw_scheme = tutplot_gridscheme
+  )
+  boxes <- marks$boxes
+  # six projects; for each of four settings a frame, 36 small boxes, six
+  # estimates and a summary
+  expect_identical(nrow(boxes), 6L + 4L * (1L + 36L + 6L + 1L))
+  # the same thin edge everywhere
+  expect_false(anyNA(boxes$edge))
+  expect_identical(unique(boxes$lwd), 0.5)
+  # nothing lies outside the plot window, where it would be cut off
+  expect_true(all(boxes$left > marks$xlim[1] & boxes$right < marks$xlim[2]))
+  expect_true(all(boxes$bottom > marks$ylim[1] & boxes$top < marks$ylim[2]))
+  expect_lt(max(marks$labels$y), marks$ylim[2])
+
+  # the projects on the left are those of the plain scheme
+  rows <- boxes[seq_along(six), ]
+  plain <- read_scheme_marks(altmext$pid, levels = six)
+  expect_equal(rows, plain$boxes[seq_along(six), ])
+  leftmost <- marks$labels$x == -0.07
+  expect_identical(marks$labels$label[leftmost], toupper(six))
+  expect_equal(
+    marks$labels[leftmost, ],
+    plain$labels[plain$labels$x == -0.07, ]
+  )
+
+  full <- unname(color_projects(six))
+  pale <- grDevices::rgb(
+    t(grDevices::col2rgb(full) * 0.22 + 255 * 0.78),
+    maxColorValue = 255
+  )
+  # the fourth column has no box: it stands for the settings in between
+  columns <- c(1, 2, 3, 5)
+  expect_setequal(round((boxes$left + boxes$right)[-(1:6)] / 2), columns)
+  for (j in columns) {
+    label <- paste("column", j)
+    column <- boxes[boxes$left > j - 0.5 & boxes$right < j + 0.5, ]
+    narrow <- column$right - column$left < 0.5
+    above <- column$bottom > 0
+
+    # a white frame over all rows
+    frame <- column[!narrow & above, ]
+    # drawn first, so its white does not cover the small boxes
+    expect_identical(
+      which(!narrow & above),
+      1L,
+      label = paste("the frame of", label)
+    )
+    expect_equal(c(frame$left, frame$right), j + c(-0.47, 0.47))
+    expect_equal(c(frame$bottom, frame$top), c(rows$bottom[6], rows$top[1]))
+    expect_identical(frame$fill, "white")
+    expect_identical(frame$edge, "#8E9BB0")
+
+    # six folds side by side, each with a box for every project
+    small <- column[narrow & above, ]
+    expect_identical(nrow(small), 36L, label = paste("the boxes of", label))
+    share <- (0.94 - 2 * 0.03) / 6
+    starts <- frame$left + 0.03 + (0:5) * share
+    expect_equal(small$left, rep(starts + 0.012, each = 6))
+    expect_equal(small$right, rep(starts + share - 0.012, each = 6))
+    expect_equal(small$bottom, rep(rows$bottom + 0.007, 6))
+    expect_equal(small$top, rep(rows$top - 0.007, 6))
+    # fold m holds out project m, in its full color; the others are pale
+    held_out <- c(diag(6)) == 1
+    expect_identical(
+      small$fill,
+      ifelse(held_out, full, pale),
+      label = paste("the fills of", label)
+    )
+    expect_identical(
+      small$edge,
+      ifelse(held_out, darken(full), darken(pale, by = 0.85)),
+      label = paste("the edges of", label)
+    )
+
+    # one estimate per fold, below its boxes and in its project's color
+    estimates <- column[narrow & !above, ]
+    expect_equal(estimates$left, starts + 0.012)
+    expect_equal(estimates$right, starts + share - 0.012)
+    expect_equal(estimates$top - estimates$bottom, rep(0.045, 6))
+    expect_lt(max(estimates$top), 0)
+    expect_identical(estimates$fill, full)
+    expect_identical(estimates$edge, darken(full))
+  }
+
+  # EERP's #440154 by hand, without the fractions: its edge at 0.72; at 22
+  # percent over white, and its edge at 0.85
+  expect_identical(unique(boxes$edge[boxes$fill == "#440154FF"]), "#30003C")
+  expect_identical(unique(boxes$edge[boxes$fill == "#D5C7D9"]), "#B5A9B8")
+})
+
+test_that("tutplot_gridscheme() marks one setting and labels the columns", {
+  six <- setdiff(seven, "holz")
+  read_grid <- function(...) {
+    marks <- read_scheme_marks(
+      altmext$pid,
+      levels = six,
+      ...,
+      draw_scheme = tutplot_gridscheme
+    )
+    boxes <- marks$boxes
+    # the boxes below the rows: the estimates' tops give the gap, and the wide
+    # ones are the summaries
+    below <- boxes[boxes$top < 0, ]
+    marks$gap_y <- -max(below$top)
+    marks$summaries <- below[below$right - below$left > 0.5, ]
+    marks$labels <- marks$labels[marks$labels$x != -0.07, ]
+    marks
+  }
+  marks <- read_grid()
+  labels <- marks$labels
+  gap_y <- marks$gap_y
+  # 0.09 of a column in height units, by hand: 0.09 * 1.36 / 6.12, times the
+  # panel's 6.595 by 4.685 inches
+  expect_equal(gap_y, 0.02 * 6.595 / 4.685)
+
+  # by default, the second of 18 settings
+  expect_identical(
+    marks$summaries$fill,
+    c("#EAEEF4", "#56657D", "#EAEEF4", "#EAEEF4")
+  )
+  # #56657D at 0.72, by hand
+  expect_identical(
+    marks$summaries$edge,
+    c("#8E9BB0", "#3D485A", "#8E9BB0", "#8E9BB0")
+  )
+  expect_equal(marks$summaries$top, rep(-gap_y - 0.06, 4))
+  expect_equal(marks$summaries$bottom, rep(-gap_y - 0.14, 4))
+  expect_equal(marks$summaries$left, c(1, 2, 3, 5) - 0.47)
+  expect_equal(marks$summaries$right, c(1, 2, 3, 5) + 0.47)
+
+  results <- labels[labels$label == "Performance", ]
+  expect_equal(results$x, c(1, 2, 3, 5))
+  expect_equal(results$y, rep(-gap_y - 0.10, 4))
+  expect_identical(results$ink, c("grey30", "white", "grey30", "grey30"))
+  headers <- labels[startsWith(labels$label, "Setting"), ]
+  expect_identical(headers$label, paste("Setting", c(1, 2, 3, 18)))
+  expect_equal(headers$x, c(1, 2, 3, 5))
+  # as the headers of tutplot_logoscheme()
+  plain <- read_scheme_marks(altmext$pid, levels = six)$labels
+  iterations <- plain[startsWith(plain$label, "Iteration"), ]
+  for (style in c("y", "size", "ink")) {
+    expect_identical(unique(headers[[style]]), unique(iterations[[style]]))
+  }
+
+  # the fourth column: dots level with the headers, the rows and the summaries
+  dots <- labels[labels$label == "...", ]
+  expect_equal(dots$x, rep(4, 3))
+  expect_equal(dots$y, c(1.05, 0.5, -gap_y - 0.07))
+  expect_identical(unique(dots$size), 1.4)
+  expect_identical(unique(dots$ink), "grey40")
+  # and no other text
+  expect_identical(nrow(labels), 4L + 4L + 3L)
+
+  # the last setting can carry the mark, and its header the grid's size
+  last <- read_grid(n_setting = 1320, marked_setting = 1320)
+  expect_identical(
+    last$summaries$fill,
+    c("#EAEEF4", "#EAEEF4", "#EAEEF4", "#56657D")
+  )
+  expect_true("Setting 1320" %in% last$labels$label)
+  expect_false("Setting 18" %in% last$labels$label)
+  # nothing else in the figure moves
+  expect_equal(
+    last$boxes[c("left", "right", "bottom", "top")],
+    marks$boxes[c("left", "right", "bottom", "top")]
+  )
+})
+
+test_that("tutplot_gridscheme() returns the scheme's facts", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+
+  given <- rev(setdiff(seven, "holz"))
+  old_par <- graphics::par(no.readonly = TRUE)
+  expect_invisible(tutplot_gridscheme(altmext$pid, levels = given))
+  # par() is as the caller left it
+  expect_identical(graphics::par("mar"), old_par$mar)
+  expect_identical(graphics::par("lwd"), old_par$lwd)
+
+  facts <- tutplot_gridscheme(
+    altmext$pid,
+    levels = given,
+    n_setting = 24,
+    marked_setting = 3
+  )
+  expect_named(facts, c("n", "k", "levels", "heights", "settings", "marked"))
+  # the first four are those of tutplot_logoscheme(), in the order given
+  expect_identical(facts[1:4], tutplot_logoscheme(altmext$pid, levels = given))
+  expect_identical(facts$levels, given)
+  expect_identical(facts$settings, c(1, 2, 3, 24))
+  expect_identical(facts$marked, 3)
+
+  # equal blocks, as in tutplot_logoscheme()
+  flat <- tutplot_gridscheme(drop_holz()$pid, proportional = FALSE)
+  expect_equal(flat$heights, rep(1 / 6, 6))
+  # 0 switches the minimum off
+  exact <- tutplot_gridscheme(altmext$pid, min_height = 0)
+  expect_equal(exact$heights, as.numeric(exact$n) / sum(exact$n))
+
+  # a project's color goes by its name, not by its row
+  marks <- read_scheme_marks(
+    altmext$pid,
+    levels = given,
+    draw_scheme = tutplot_gridscheme
+  )
+  expect_identical(marks$boxes$fill[1:6], unname(color_projects(given)))
+})
+
+test_that("tutplot_gridscheme() writes a page of the size asked for", {
+  path <- tempfile(fileext = ".pdf")
+  on.exit(unlink(path), add = TRUE)
+  read_page <- function(...) {
+    tutplot_gridscheme(altmext$pid, ..., file = path)
+    page <- grep(
+      "MediaBox",
+      readLines(path, warn = FALSE),
+      value = TRUE,
+      useBytes = TRUE
+    )
+    sub(".*MediaBox \\[(.*)\\].*", "\\1", page, useBytes = TRUE)
+  }
+  # pdf() rounds the page down to whole points
+  expect_identical(read_page(), "0 0 499 355")
+  expect_identical(read_page(width = 5, height = 4), "0 0 360 288")
+  expect_identical(
+    eval(formals(tutplot_gridscheme)$pointsize),
+    tutplot_opts$pointsize
+  )
+})
+
+test_that("tutplot_gridscheme() checks its arguments before it draws", {
+  path <- tempfile(fileext = ".pdf")
+  on.exit(unlink(path), add = TRUE)
+  devices <- grDevices::dev.list()
+  # `file` is set, so a check that comes too late leaves a file or a device
+  expect_refused <- function(..., group = altmext$pid, message) {
+    expect_error(
+      tutplot_gridscheme(group, ..., file = path),
+      message,
+      fixed = TRUE
+    )
+    expect_false(file.exists(path))
+    expect_identical(grDevices::dev.list(), devices)
+  }
+
+  expect_refused(group = character(), message = "must name the project")
+  expect_refused(levels = c("rpp", "nope"), message = "not in `group`: nope")
+  # one project alone leaves nothing to train on
+  expect_refused(levels = "rpp", message = "needs at least two projects")
+  expect_refused(min_height = 0.2, message = "at most 1/7")
+  expect_refused(min_height = "0", message = "`min_height` is not a numeric")
+
+  for (n_setting in list(4, 0, -18, 18.5, NA_real_, Inf, c(18, 24))) {
+    expect_refused(
+      n_setting = n_setting,
+      message = "`n_setting` must be one whole number, 5 or more"
+    )
+  }
+  for (n_setting in list("18", NULL, NA)) {
+    expect_refused(
+      n_setting = n_setting,
+      message = "`n_setting` is not a numeric"
+    )
+  }
+
+  # a setting behind the dots cannot be marked, nor one outside the grid
+  for (marked_setting in list(4, 17, 19, 0, 1.5, NA_real_, c(1, 2))) {
+    expect_refused(
+      marked_setting = marked_setting,
+      message = "must be one of the settings drawn: 1, 2, 3, 18."
+    )
+  }
+  for (marked_setting in list("2", NULL, NA)) {
+    expect_refused(
+      marked_setting = marked_setting,
+      message = "`marked_setting` is not a numeric"
+    )
+  }
+
+  # the smallest grid and the fewest projects it draws: two projects, and four
+  # settings of one frame, four boxes, two estimates and a summary
+  marks <- read_scheme_marks(
+    altmext$pid,
+    levels = c("ml1", "rpp"),
+    n_setting = 5,
+    marked_setting = 5,
+    draw_scheme = tutplot_gridscheme
+  )
+  expect_identical(nrow(marks$boxes), 2L + 4L * (1L + 4L + 2L + 1L))
+})
+
 test_that("draw_roundrect() keeps its corners circular on any panel", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -1820,6 +2825,55 @@ test_that("draw_roundrect() keeps its corners circular on any panel", {
   # same size on paper, very different in user units
   expect_gt(rx / ry, 3)
   expect_silent(draw_roundrect(1, 0.1, 3, 0.9, col = "grey80"))
+})
+
+test_that("draw_roundrect() draws a box without room as a line", {
+  calls <- record_calls({
+    plot(NULL, xlim = c(0, 10), ylim = c(0, 1), axes = FALSE)
+    # the insets took more than the height, then more than the width
+    draw_roundrect(1, 0.6, 3, 0.4, col = "grey80")
+    draw_roundrect(6, 0.1, 5, 0.9, col = "grey80")
+  })$calls
+  lines <- find_calls(calls, "C_polygon")
+  expect_equal(range(lines[[1]][[2]]), c(1, 3))
+  expect_equal(range(lines[[1]][[3]]), c(0.5, 0.5))
+  expect_equal(range(lines[[2]][[2]]), c(5.5, 5.5))
+  expect_equal(range(lines[[2]][[3]]), c(0.1, 0.9))
+})
+
+test_that("the schemes keep the boxes of a very thin row in that row", {
+  # one row of 201 gets a height of 0.005, less than the insets of its boxes
+  group <- rep(c("a", "b", "c"), c(80, 1, 120))
+  check_thin_row <- function(..., n_box) {
+    marks <- read_scheme_marks(group, min_height = 0, ...)
+    # the bottom and the top of project b's row; a box that sticks out of the
+    # row is missing from the count
+    row <- 1 - c(81, 80) / 201
+    inside <- marks$boxes$bottom >= row[1] & marks$boxes$top <= row[2]
+    expect_identical(sum(inside), n_box)
+    # its boxes are lines at the row's middle
+    expect_equal(marks$boxes$bottom[inside], rep(mean(row), n_box))
+    expect_equal(marks$boxes$top[inside], rep(mean(row), n_box))
+  }
+  # one box on the left, and one per iteration
+  check_thin_row(n_box = 4L)
+  # one on the left, one test box, and two folds in each of the other iterations
+  check_thin_row(nested = TRUE, n_box = 6L)
+  # one on the left, and three folds in each of four settings
+  check_thin_row(draw_scheme = tutplot_gridscheme, n_box = 13L)
+})
+
+test_that("the schemes leave out a label its row has no room for", {
+  # exact shares: ML3 holds 5 percent of the rows, too few for a line of text
+  read_labels <- function(...) {
+    read_scheme_marks(altmext$pid, min_height = 0, ...)$labels$label
+  }
+  plain <- read_labels()
+  expect_false("ML3" %in% plain)
+  expect_true(all(toupper(setdiff(seven, "ml3")) %in% plain))
+  # nor any "Training" or "Test" in its row: six rows of seven are left
+  expect_identical(sum(plain %in% c("Training", "Test")), 6L * 7L)
+  expect_false("ML3" %in% read_labels(draw_scheme = tutplot_gridscheme))
 })
 
 test_that("choose_ink() picks readable text for both ends of viridis", {
@@ -1850,25 +2904,31 @@ test_that("color_projects() colors by name, alphabetically without case", {
   )
 })
 
+test_that("color_projects(last) gives one project the very end of the scale", {
+  yellow <- viridisLite::viridis(1, begin = 1)
+  colors <- color_projects(c("rpp", "holz", "eerp"), last = "holz")
+  # in the order given, and the others as without it
+  expect_named(colors, c("rpp", "holz", "eerp"))
+  expect_identical(colors[["holz"]], yellow)
+  expect_identical(colors[-2], color_projects(c("rpp", "eerp")))
+  expect_identical(color_projects("holz", last = "holz"), c(holz = yellow))
+})
+
 test_that("axis labels are title case, as APA asks", {
   skip_if_not(nzchar(Sys.which("pdftotext")), "pdftotext not available")
   f <- tempfile(fileext = ".pdf")
   g <- tempfile(fileext = ".pdf")
   on.exit(unlink(c(f, g)), add = TRUE)
 
-  txt <- function(p) {
-    paste(system2("pdftotext", c(p, "-"), stdout = TRUE), collapse = " ")
-  }
-
   # the labels are literals inside the drawing code, not defaults, so
   # `formals()` cannot see them -- assert on what is actually drawn
   tutplot_updatefactor(file = f)
-  expect_match(txt(f), "Weight Update Factor")
-  expect_no_match(txt(f), "Weight update factor")
+  expect_match(read_pdf_text(f), "Weight Update Factor")
+  expect_no_match(read_pdf_text(f), "Weight update factor")
 
   tutplot_weightupdate(file = g)
-  expect_match(txt(g), "Data Point")
-  expect_no_match(txt(g), "Data point")
+  expect_match(read_pdf_text(g), "Study Effect")
+  expect_no_match(read_pdf_text(g), "Study effect")
 })
 
 test_that("tutplot_logoscheme() leaves the figure's title to the caption", {
@@ -1877,7 +2937,7 @@ test_that("tutplot_logoscheme() leaves the figure's title to the caption", {
   on.exit(unlink(f), add = TRUE)
 
   tutplot_logoscheme(drop_holz()$pid, file = f)
-  out <- paste(system2("pdftotext", c(f, "-"), stdout = TRUE), collapse = " ")
+  out <- read_pdf_text(f)
 
   # the axis label and the column headers stay
   expect_match(out, "Data")
@@ -1886,508 +2946,7 @@ test_that("tutplot_logoscheme() leaves the figure's title to the caption", {
   expect_no_match(out, "Leave-Project-Out Cross-Validation")
 })
 
-# ---- tutplot_logocv ---------------------------------------------------------
-
-logocv_res <- function() {
-  df_noholz <- drop_holz()
-  fit <- rpart::rpart(
-    replicate ~ power.o + effect_size.o + n.o + p_value.o,
-    data = df_noholz,
-    method = "class",
-    maxdepth = 1,
-    model = TRUE
-  ) |>
-    adaboost(n_iter = 5, eta = 1, verbose = FALSE)
-  logo_cv(fit, data = df_noholz, group = "pid", verbose = FALSE)
-}
-
-test_that("tutplot_logocv(bootstrap = FALSE) draws estimates without resampling", {
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off(), add = TRUE)
-  res <- logocv_res()
-
-  set.seed(1)
-  before <- .Random.seed
-  facts <- tutplot_logocv(res, bootstrap = FALSE)
-  expect_identical(.Random.seed, before)
-
-  expect_equal(
-    facts$estimate,
-    unname(res$estimates[1, facts$project, "auroc"])
-  )
-  expect_true(all(is.na(facts$lower) & is.na(facts$upper)))
-})
-
-test_that("tutplot_logocv(bootstrap = TRUE) brackets every estimate", {
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off(), add = TRUE)
-  set.seed(1)
-  facts <- suppressWarnings(tutplot_logocv(logocv_res(), n_resample = 100))
-  expect_true(all(
-    facts$lower <= facts$estimate & facts$estimate <= facts$upper
-  ))
-  # the share the caption states; no flag, since nothing is starred any more
-  expect_type(facts$rejected, "double")
-  expect_false("flagged" %in% names(facts))
-})
-
-test_that("tutplot_logocv() reuses attached intervals instead of resampling", {
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off(), add = TRUE)
-  set.seed(1)
-  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 100))
-
-  before <- .Random.seed
-  facts <- tutplot_logocv(boot)
-  expect_identical(.Random.seed, before)
-
-  ssrp <- attr(boot$ci$ssrp, "draws")[, "auroc"]
-  expect_equal(
-    facts$upper[facts$project == "ssrp"],
-    unname(stats::quantile(ssrp, 0.975, na.rm = TRUE))
-  )
-})
-
-test_that("tutplot_logocv() restores par() and writes a file", {
-  res <- logocv_res()
-  grDevices::pdf(NULL)
-  before <- graphics::par(c("mar", "mgp", "tcl", "cex.axis"))
-  tutplot_logocv(res, bootstrap = FALSE)
-  expect_identical(graphics::par(c("mar", "mgp", "tcl", "cex.axis")), before)
-  grDevices::dev.off()
-
-  f <- tempfile(fileext = ".pdf")
-  tutplot_logocv(res, bootstrap = FALSE, file = f)
-  expect_gt(file.size(f), 0)
-  expect_error(tutplot_logocv(list()), "result of logo_cv")
-})
-
-test_that("tutplot_logocv() checks its arguments before it opens a device", {
-  set.seed(1)
-  # intervals, so the bands are used
-  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 20))
-  # no device of our own: it would hide one the call opens. One open here
-  # leaked from an earlier test
-  expect_null(grDevices::dev.list(), label = "the devices open at the start")
-  grDevices::graphics.off()
-  # R's default device would write Rplots.pdf to the working directory
-  wd <- file.path(tempdir(), "tutplot-logocv")
-  dir.create(wd, showWarnings = FALSE)
-  old <- setwd(wd)
-  on.exit(
-    {
-      # close a device the call opened, so a failure leaves none behind
-      grDevices::graphics.off()
-      setwd(old)
-      unlink(wd, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  # each of these once stopped only after pdf() or par() had opened a device
-  bad <- list(
-    "an unknown metric" = list(metric = "not_a_metric"),
-    "a missing metric" = list(metric = NA),
-    "two metrics" = list(metric = c("auroc", "acc")),
-    "bands in a list" = list(bands = list(0.5)),
-    "a band above 1" = list(bands = 1.5),
-    "no bands" = list(bands = numeric(0)),
-    # do.call() puts the name into the call, so the lookup fails when the
-    # label is first used, as a typo in a script would
-    "a label that does not exist" = list(ylab = quote(label_not_defined)),
-    "limits the wrong way round" = list(ylim = c(1, 0)),
-    # the chance line at 0.5 lies below them
-    "limits that leave out a value" = list(ylim = c(0.6, 1)),
-    "a mean flag that is not TRUE or FALSE" = list(mark_mean = NA)
-  )
-  for (case in names(bad)) {
-    for (file in list(NULL, "figure.pdf")) {
-      label <- paste(case, if (is.null(file)) "and no file" else "and a file")
-      # two metrics warn on their way to the error
-      expect_error(
-        suppressWarnings(do.call(
-          tutplot_logocv,
-          c(list(boot), bad[[case]], list(file = file))
-        )),
-        label = paste("tutplot_logocv() with", label)
-      )
-      expect_null(
-        grDevices::dev.list(),
-        label = paste("the devices after", label)
-      )
-      grDevices::graphics.off()
-      expect_identical(
-        list.files(wd),
-        character(0),
-        label = paste("the files after", label)
-      )
-      unlink(list.files(wd, full.names = TRUE))
-    }
-  }
-  expect_error(
-    tutplot_logocv(boot, metric = "not_a_metric", file = "figure.pdf"),
-    "no estimates"
-  )
-})
-
-test_that("tutplot_logocv() rejects an unknown metric before it resamples", {
-  res <- logocv_res()
-  expect_null(res$ci)
-  # a stand-in that records the call and passes the result on unchanged, so
-  # the call still reaches the metric check when it resamples first
-  resampled <- FALSE
-  local_mocked_bindings(
-    bootstrap.logo_cv = function(x, ...) {
-      resampled <<- TRUE
-      x
-    }
-  )
-
-  expect_error(
-    tutplot_logocv(res, metric = "aurco"),
-    "no estimates for metric `aurco`"
-  )
-  expect_false(resampled)
-})
-
-test_that("tutplot_logocv() checks `ylim` before it resamples", {
-  res <- logocv_res()
-  resampled <- FALSE
-  local_mocked_bindings(
-    bootstrap.logo_cv = function(x, ...) {
-      resampled <<- TRUE
-      x
-    }
-  )
-
-  for (ylim in list(c(1, 0), 1, c(0, NA), c("0", "1"))) {
-    expect_error(
-      tutplot_logocv(res, ylim = ylim),
-      "`ylim` must be two finite numbers in increasing order",
-      label = deparse1(ylim)
-    )
-  }
-  expect_false(resampled)
-  # the chance line at 0.5 lies below the limits
-  expect_error(
-    tutplot_logocv(res, bootstrap = FALSE, ylim = c(0.6, 1)),
-    "`ylim` must include every value the figure draws"
-  )
-})
-
-test_that("tutplot_logocv(ylim) puts estimates and bands on one scale", {
-  set.seed(1)
-  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 50))
-  # the panel's limits, the height of the n labels and the ticks of the y-axis
-  read_scale <- function(expr) {
-    calls <- record_calls(expr)$calls
-    ticks <- Filter(
-      \(call) identical(call[[2]], 2) && !is.null(call[[3]]),
-      find_calls(calls, "C_axis")
-    )
-    list(
-      limits = find_calls(calls, "C_plot_window")[[1]][[3]],
-      label_height = unique(find_calls(calls, "C_text")[[1]][[2]]$y),
-      ticks = ticks[[1]][[3]]
-    )
-  }
-
-  dots <- read_scale(tutplot_logocv(boot, bootstrap = FALSE, ylim = c(0, 1)))
-  bands <- read_scale(tutplot_logocv(boot, ylim = c(0, 1)))
-  expect_identical(dots, bands)
-  expect_equal(dots$limits, c(-0.04, 1.2))
-  expect_equal(dots$label_height, 1.12)
-  # no tick in the row of n labels
-  expect_equal(dots$ticks, seq(0, 1, 0.2))
-
-  # without `ylim`, each figure fits its own values
-  expect_false(identical(
-    read_scale(tutplot_logocv(boot, bootstrap = FALSE)),
-    read_scale(tutplot_logocv(boot))
-  ))
-})
-
-# the dashed segments a figure draws: the reference line and, when asked, the
-# mean of the estimates
-find_dashed <- function(calls) {
-  Filter(\(call) identical(call$lty, 2), find_calls(calls, "C_segments"))
-}
-
-test_that("tutplot_logocv() draws no mean unless asked", {
-  set.seed(1)
-  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 50))
-  n_projects <- nrow(boot$projects)
-
-  for (bootstrap in c(FALSE, TRUE)) {
-    plain <- record_calls(tutplot_logocv(boot, bootstrap = bootstrap))$calls
-    unmarked <- record_calls(
-      tutplot_logocv(boot, bootstrap = bootstrap, mark_mean = FALSE)
-    )$calls
-    expect_identical(unmarked, plain, label = paste("bootstrap =", bootstrap))
-    # the reference line at 0.5 is the only dashed line
-    dashed <- find_dashed(plain)
-    expect_length(dashed, 1L)
-    expect_equal(dashed[[1]][[3]], rep(0.5, n_projects))
-  }
-  # plot() draws through the same code, and no mean either
-  expect_length(find_dashed(record_calls(plot(boot))$calls), 1L)
-})
-
-test_that("tutplot_logocv(mark_mean = TRUE) draws the mean under the dots", {
-  set.seed(1)
-  boot <- suppressWarnings(bootstrap(logocv_res(), n_resample = 50))
-  n_projects <- nrow(boot$projects)
-
-  for (bootstrap in c(FALSE, TRUE)) {
-    for (ylim in list(NULL, c(0, 1))) {
-      label <- paste0("bootstrap = ", bootstrap, ", ylim = ", deparse1(ylim))
-      plain <- record_calls(
-        tutplot_logocv(boot, bootstrap = bootstrap, ylim = ylim)
-      )
-      marked <- record_calls(
-        tutplot_logocv(
-          boot,
-          bootstrap = bootstrap,
-          ylim = ylim,
-          mark_mean = TRUE
-        )
-      )
-      expect_identical(marked$value, plain$value, label = label)
-
-      # one call more, right after the reference line and so before the
-      # bands and dots, which lie on top of it
-      dashed <- which(vapply(
-        marked$calls,
-        \(call) identical(call$lty, 2),
-        logical(1)
-      ))
-      expect_length(dashed, 2L)
-      expect_identical(dashed[2], dashed[1] + 1L, label = label)
-      expect_identical(marked$calls[-dashed[2]], plain$calls, label = label)
-
-      # one segment per project, like the reference line, thinner and lighter
-      mean_line <- marked$calls[[dashed[2]]]
-      mean_estimate <- mean(plain$value$estimate)
-      expect_identical(mean_line[[1]]$name, "C_segments", label = label)
-      expect_equal(mean_line[[2]], seq_len(n_projects) - 0.42)
-      expect_equal(mean_line[[3]], mean_estimate)
-      expect_equal(mean_line[[4]], seq_len(n_projects) + 0.42)
-      expect_equal(mean_line[[5]], mean_estimate)
-      expect_identical(mean_line$col, "gray75")
-      expect_identical(mean_line$lty, 2)
-      expect_identical(mean_line$lwd, 1.2)
-
-      # on the panel, with `ylim` or without
-      limits <- find_calls(marked$calls, "C_plot_window")[[1]][[3]]
-      expect_true(
-        limits[1] < mean_estimate && mean_estimate < limits[2],
-        label = label
-      )
-    }
-  }
-})
-
-test_that("the mean leaves out missing estimates and needs one", {
-  res <- logocv_res()
-  # a project scored on one class has no AUROC
-  res$estimates[1, "ml1", "auroc"] <- NA
-  drawn <- record_calls(
-    tutplot_logocv(res, bootstrap = FALSE, mark_mean = TRUE)
-  )
-  dashed <- find_dashed(drawn$calls)
-  expect_length(dashed, 2L)
-  expect_equal(dashed[[2]][[3]], mean(drawn$value$estimate, na.rm = TRUE))
-
-  # no estimate, no mean: the reference line alone
-  res$estimates[1, , "auroc"] <- NA
-  drawn <- record_calls(
-    tutplot_logocv(res, bootstrap = FALSE, mark_mean = TRUE)
-  )
-  expect_length(find_dashed(drawn$calls), 1L)
-})
-
-test_that("the mean is drawn for a metric without a reference line", {
-  drawn <- record_calls(
-    tutplot_logocv(
-      logocv_res(),
-      bootstrap = FALSE,
-      metric = "sens",
-      mark_mean = TRUE
-    )
-  )
-  dashed <- find_dashed(drawn$calls)
-  expect_length(dashed, 1L)
-  expect_equal(dashed[[1]][[3]], mean(drawn$value$estimate, na.rm = TRUE))
-})
-
-test_that("tutplot_logocv() checks `mark_mean` before it resamples", {
-  res <- logocv_res()
-  resampled <- FALSE
-  local_mocked_bindings(
-    bootstrap.logo_cv = function(x, ...) {
-      resampled <<- TRUE
-      x
-    }
-  )
-
-  for (mark_mean in list(1, 0, NA, "yes", c(TRUE, FALSE), NULL)) {
-    expect_error(
-      tutplot_logocv(res, mark_mean = mark_mean),
-      "`mark_mean` must be `TRUE` or `FALSE`.",
-      fixed = TRUE,
-      label = deparse1(mark_mean)
-    )
-  }
-  expect_false(resampled)
-})
-
-test_that("tutplot_logocv() and plot() draw on the caller's device", {
-  res <- logocv_res()
-  grDevices::pdf(NULL)
-  mine <- grDevices::dev.cur()
-  on.exit(grDevices::dev.off(mine), add = TRUE)
-  devices <- grDevices::dev.list()
-  grDevices::dev.control("enable")
-
-  tutplot_logocv(res, bootstrap = FALSE)
-  expect_identical(grDevices::dev.cur(), mine)
-  expect_gt(length(grDevices::recordPlot()[[1]]), 0L)
-  plot(res)
-  expect_identical(grDevices::dev.cur(), mine)
-  expect_identical(grDevices::dev.list(), devices)
-})
-
-test_that("tutplot_logocv() draws no keys, capitals and an italic n", {
-  skip_if_not(nzchar(Sys.which("pdftotext")), "pdftotext not available")
-  res <- logocv_res()
-  set.seed(1)
-  boot <- suppressWarnings(bootstrap(res, n_resample = 50))
-  f <- tempfile(fileext = ".pdf")
-  on.exit(unlink(f), add = TRUE)
-
-  facts <- tutplot_logocv(boot, file = f)
-  drawn <- read_pdf_text(f)
-
-  # the caption carries both keys
-  expect_no_match(drawn, "Dashed line", fixed = TRUE, useBytes = TRUE)
-  expect_no_match(drawn, "Bootstrap intervals", fixed = TRUE, useBytes = TRUE)
-  # project names in capitals, the metric by its readable name
-  for (project in toupper(res$projects$project)) {
-    expect_match(drawn, project, fixed = TRUE, useBytes = TRUE)
-  }
-  expect_no_match(drawn, "eerp", fixed = TRUE, useBytes = TRUE)
-  expect_match(drawn, "AUROC", fixed = TRUE, useBytes = TRUE)
-  # the facts keep the names in the data
-  expect_setequal(facts$project, res$projects$project)
-
-  # the n above each project is the figure's only italic text, with the plain
-  # " = " and its spaces
-  expect_match(
-    drawn,
-    paste("n =", res$projects$n[1]),
-    fixed = TRUE,
-    useBytes = TRUE
-  )
-  skip_if_not(nzchar(Sys.which("pdffonts")), "pdffonts not available")
-  expect_true(any(grepl("Oblique", read_pdf_fonts(f), useBytes = TRUE)))
-  expect_false(any(grepl("Symbol", read_pdf_fonts(f), useBytes = TRUE)))
-  plain <- tempfile(fileext = ".pdf")
-  on.exit(unlink(plain), add = TRUE)
-  grDevices::pdf(plain)
-  plot(boot)
-  grDevices::dev.off()
-  expect_false(any(grepl("Oblique", read_pdf_fonts(plain), useBytes = TRUE)))
-})
-
-test_that("Figure 1 and the estimates figure give a project one color", {
-  # the script's six projects
-  data(altmext)
-  six <- altmext[altmext$pid != "holz", ]
-  fit <- rpart::rpart(
-    replicate ~ power.o + effect_size.o + n.o + p_value.o,
-    data = six,
-    method = "class",
-    maxdepth = 1,
-    model = TRUE
-  ) |>
-    adaboost(n_iter = 5, eta = 1, verbose = FALSE)
-  res <- logo_cv(fit, data = six, group = "pid", verbose = FALSE)
-  paper <- c("ml1", "rpp", "ml3", "eerp", "ssrp", "ml2")
-
-  # the colored dots, one per project; the white halos come first
-  read_dots <- function(calls) {
-    dots <- Filter(
-      \(call) length(call[[2]]$x) == 6L && !all(call[[6]] == "white"),
-      find_calls(calls, "C_plotXY")
-    )
-    expect_length(dots, 1L)
-    dots[[1]][[6]]
-  }
-  drawn <- record_calls(tutplot_logocv(res, bootstrap = FALSE))
-  estimate_colors <- read_dots(drawn$calls)
-  names(estimate_colors) <- drawn$value$project
-  # plot() draws through the same code, so it agrees
-  expect_identical(
-    read_dots(record_calls(plot(res))$calls),
-    unname(estimate_colors)
-  )
-
-  read_scheme <- function(group, levels) {
-    drawn <- record_calls(tutplot_logoscheme(group, levels = levels))
-    fills <- vapply(
-      find_calls(drawn$calls, "C_polygon"),
-      \(call) call[[4]],
-      character(1)
-    )
-    # past the first column's boxes, full strength: each column's test box,
-    # then its performance box
-    fills <- fills[-seq_along(levels)]
-    full <- fills[endsWith(fills, "FF")]
-    expect_identical(full[c(TRUE, FALSE)], full[c(FALSE, TRUE)])
-    stats::setNames(full[c(TRUE, FALSE)], tolower(levels))
-  }
-  # the paper's row order, so colors dealt out by row would fail
-  expect_identical(read_scheme(altmext$pid, paper), estimate_colors[paper])
-  # capitals in the scheme change nothing
-  expect_identical(
-    read_scheme(toupper(altmext$pid), toupper(paper)),
-    estimate_colors[paper]
-  )
-})
-
-test_that("label_metric() names every metric assess() returns", {
-  # each gets a readable name, not its code
-  for (metric in list_metrics()) {
-    expect_false(identical(label_metric(metric), metric), info = metric)
-  }
-  # and so does any budget assess() is given
-  at_k <- names(assess(c(1, 0, 1, 0), c(2, -1, 1, -2), k = c(1, 10)))
-  for (metric in grep("^patk", at_k, value = TRUE)) {
-    expect_false(identical(label_metric(metric), metric), info = metric)
-  }
-  expect_identical(label_metric("auroc"), "AUROC")
-  expect_identical(label_metric("bacc"), "Balanced Accuracy")
-  expect_identical(label_metric("patk_10"), "Precision at 10")
-  # a name it does not know is shown as typed
-  expect_identical(label_metric("my_metric"), "my_metric")
-  # it is the axis label's default
-  expect_identical(
-    eval(formals(tutplot_logocv)$ylab, list(metric = "mcc")),
-    "MCC"
-  )
-})
-
-# tutplot_importance(): the lollipop chart, shared with plot.gauge()
-boosted_stumps <- function(n_iter = 20) {
-  rpart::rpart(
-    replicate ~ power.o + n.o + effect_size.o + p_value.o,
-    data = altmext_splits$train,
-    method = "class",
-    maxdepth = 1,
-    model = TRUE
-  ) |>
-    adaboost(n_iter = n_iter, eta = 1, verbose = FALSE)
-}
+# ---- tutplot_importance(): the lollipop chart, shared with plot.gauge() ----
 
 test_that("tutplot_importance() draws the gauge rows, most important first", {
   imp <- gauge(boosted_stumps())
@@ -2405,23 +2964,15 @@ test_that("tutplot_importance() draws the gauge rows, most important first", {
 })
 
 test_that("tutplot_importance() restores par() and writes no file by default", {
-  wd <- file.path(tempdir(), "tutplot-importance")
-  dir.create(wd, showWarnings = FALSE)
-  old <- setwd(wd)
+  wd <- local_empty_dir()
   grDevices::pdf(NULL)
-  on.exit(
-    {
-      grDevices::dev.off()
-      setwd(old)
-      unlink(wd, recursive = TRUE)
-    },
-    add = TRUE
-  )
-  before <- graphics::par(c("mar", "mgp", "tcl", "cex.axis"))
+  on.exit(grDevices::dev.off(), add = TRUE)
+  keys <- c("mar", "mgp", "tcl", "cex.axis", "bty", "las")
+  before <- graphics::par(keys)
 
   tutplot_importance(gauge(boosted_stumps()))
 
-  expect_identical(graphics::par(c("mar", "mgp", "tcl", "cex.axis")), before)
+  expect_identical(graphics::par(keys), before)
   expect_identical(list.files(wd), character(0))
 })
 
@@ -2449,13 +3000,131 @@ test_that("tutplot_importance() refuses what gauge() did not make, or an empty g
 })
 
 test_that("plot.gauge() and tutplot_importance() share one drawing", {
-  # one helper draws both, so the listing's plot() and the printed figure are
-  # one picture; only the axis title's case differs
-  body_of <- function(f) paste(deparse(body(f)), collapse = " ")
-  expect_match(body_of(plot.gauge), "draw_importance(", fixed = TRUE)
-  expect_match(body_of(tutplot_importance), "draw_importance(", fixed = TRUE)
-  # and no argument was added to the figure function for it
+  # the listing's plot() and the printed figure are one picture; only the case
+  # of the axis title differs, and tutplot_importance() has no argument for it
+  imp <- gauge(boosted_stumps())
+  shown <- record_calls(plot(imp))
+  printed <- record_calls(tutplot_importance(imp))
+  expect_identical(shown$panels, printed$panels)
+
+  changed <- which(!mapply(identical, shown$calls, printed$calls))
+  expect_length(changed, 1L)
+  titles <- lapply(list(shown, printed), \(drawn) drawn$calls[[changed]])
+  expect_identical(titles[[1]][[1]]$name, "C_title")
+  read_case <- function(call) unlist(Filter(is.character, as.list(call)))
+  expect_identical(
+    tolower(read_case(titles[[1]])),
+    tolower(read_case(titles[[2]]))
+  )
   expect_false("xlab" %in% names(formals(tutplot_importance)))
+})
+
+# the lines of a lollipop chart, one row each, in drawing order; its other
+# segments belong to the y-axis
+read_lollipop_lines <- function(calls) {
+  lines <- Filter(Negate(is_category_line), find_calls(calls, "C_segments"))
+  # C_segments takes x0, y0, x1 and y1
+  rows <- lapply(lines, \(call) {
+    data.frame(
+      from = call[[2]],
+      to = call[[4]],
+      y = call[[3]],
+      lwd = call$lwd,
+      col = call$col
+    )
+  })
+  do.call(rbind, rows)
+}
+
+test_that("tutplot_importance() puts one outline around a line and its dot", {
+  imp <- gauge(boosted_stumps())
+  colors <- viridisLite::viridis(4, end = tutplot_opts$viridis_end)
+  calls <- record_column(tutplot_importance(imp))$calls
+
+  # per predictor, line and dot in a darker color, then both in their own: an
+  # outline drawn later would cross the place where they meet
+  marks <- Filter(Negate(is_category_line), calls)
+  kinds <- vapply(marks, \(call) call[[1]]$name, character(1))
+  expect_identical(
+    kinds[kinds %in% c("C_segments", "C_plotXY")],
+    rep(c("C_segments", "C_plotXY"), 8)
+  )
+  lines <- read_lollipop_lines(calls)
+  dots <- read_marks(calls)
+  expect_identical(lines$col, c(rbind(darken(colors), colors)))
+  expect_identical(dots$col, lines$col)
+
+  # the darker copy lies at the same place, and it is wider by the outline, half
+  # of it on each side. From the top down, so that a dot covers the line above
+  expect_identical(lines$to, rep(imp$importance, each = 2))
+  expect_identical(dots$x, lines$to)
+  expect_equal(lines$y, rep(4:1, each = 2))
+  expect_equal(dots$y, lines$y)
+  expect_equal(lines$lwd, rep(c(3.6, 3), 4))
+  expect_equal(dots$lwd, rep(c(1.6, 1), 4))
+  expect_identical(dots$cex, rep(2.2, 8))
+})
+
+test_that("the lollipops start at zero, a small step right of the y-axis", {
+  # the shares the manuscript prints
+  imp <- structure(
+    data.frame(
+      variable = c("p_value.o", "power.o", "n.o", "effect_size.o"),
+      importance = c(33.7, 23.6, 21.5, 21.2)
+    ),
+    class = c("gauge", "data.frame")
+  )
+  for (draw in list(tutplot_importance, plot)) {
+    drawn <- record_column(draw(imp))
+    x_axis <- find_calls(drawn$calls, "C_axis")[[1]]
+    expect_identical(x_axis[[2]], 1)
+    # ticks from zero, not from the edge of the panel
+    expect_equal(x_axis[[3]], seq(0, 35, 5))
+    # the step is 4 percent of the scale, the room plot() leaves elsewhere
+    edge <- read_category_axis(drawn$calls, side = 2)$edge[1]
+    expect_equal(edge, -0.04 * 38.7)
+    lines <- read_lollipop_lines(drawn$calls)
+    expect_identical(lines$from[lines$lwd == 3], numeric(4))
+    expect_true(all(lines$from > edge))
+  }
+  # a single share of 100 ends the scale
+  imp <- gauge(boosted_stumps(n_iter = 1))
+  x_axis <- find_calls(record_column(plot(imp))$calls, "C_axis")[[1]]
+  expect_equal(range(x_axis[[3]]), c(0, 100))
+})
+
+test_that("a lollipop's outline is closed at zero", {
+  drawn <- record_calls({
+    graphics::plot.new()
+    graphics::plot.window(xlim = c(0, 10), ylim = c(0, 2), xaxs = "i")
+    draw_lollipop(5, 1, "#9AD93C", outline = 0.3)
+    # one line width, in units of the x-axis
+    graphics::xinch(1 / 96)
+  })
+  line <- find_calls(drawn$calls, "C_segments")[[1]]
+  # as far beyond zero as above and below the line, and not cut off there
+  expect_equal(line[[2]], -0.3 * drawn$value)
+  expect_identical(line$lend, "butt")
+  expect_identical(line$xpd, NA)
+})
+
+test_that("a predictor that no tree used is an outlined dot at zero", {
+  # a single stump splits on one predictor, and the others keep a share of 0
+  imp <- gauge(boosted_stumps(n_iter = 1))
+  expect_identical(imp$importance, c(100, 0, 0, 0))
+  calls <- record_column(tutplot_importance(imp))$calls
+
+  dots <- read_marks(calls)[-(1:2), ]
+  expect_identical(dots$x, numeric(6))
+  expect_equal(dots$lwd, rep(c(1.6, 1), 3))
+  # no dot is cut in half at the edge of the panel, neither at 0 nor at 100
+  clips <- lapply(find_calls(calls, "C_plotXY"), \(call) call$xpd)
+  expect_identical(clips, rep(list(NA), 8))
+  # its line is only the end of the outline, 0.3 line widths: the dot covers it
+  lines <- read_lollipop_lines(calls)
+  expect_identical(lines$to[-(1:2)], numeric(6))
+  expect_identical(lines$from, rep(lines$from[1:2], 4))
+  expect_identical(lines$from[2], 0)
 })
 
 test_that("tutplot_importance() draws labels in place of variable names", {
