@@ -422,8 +422,14 @@ plot.logo_cv <- function(
     ylab = metric,
     add_keys = TRUE
   )
-  # room below for the project names only: there is no x-axis title
-  old_par <- graphics::par(mar = c(3, 5, 4, 2) + 0.1)
+  # room below for the project names only: there is no x-axis title. The axes
+  # follow those of the tutplot_*() figures
+  old_par <- graphics::par(
+    mar = c(3, 5, 4, 2) + 0.1,
+    bty = "n",
+    las = 1,
+    tcl = tutplot_opts$tcl
+  )
   on.exit(graphics::par(old_par), add = TRUE)
   draw_logo_cv(figure, main = "Leave-one-group-out performance")
   invisible(x)

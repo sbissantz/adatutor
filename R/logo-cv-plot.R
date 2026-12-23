@@ -1,6 +1,7 @@
 #' Prepare the per-project figure, checking the arguments on the way
 #'
 #' @param ylim The range of values to show, or `NULL` to fit it to the values.
+#' @param last The project to place last, or `NULL` to keep the rows sorted.
 #' @return The pieces draw_logo_cv() takes, and in `facts`, what it returns.
 #' @noRd
 prepare_logo_cv <- function(
@@ -10,13 +11,19 @@ prepare_logo_cv <- function(
   baseline,
   ylab,
   add_keys,
-  ylim = NULL
+  ylim = NULL,
+  last = NULL
 ) {
   # callers run it before par() or pdf(), so a bad argument opens no device
 
   # a factor would pick the bands' column by its code
   metric <- as.character(metric)
   estimates <- read_metric_rows(x, metric)
+  if (!is.null(last)) {
+    # the bands and the rest below follow this order; order() leaves ties as
+    # they are, so the other projects stay sorted
+    estimates <- estimates[order(estimates$project == last), , drop = FALSE]
+  }
   levels <- sort(levels)
 
   intervals <- compute_bands(x$ci, estimates$project, metric, levels)
@@ -24,37 +31,10 @@ prepare_logo_cv <- function(
 
   reference <- find_reference(metric, baseline, estimates$base_rate)
 
-  values <- c(estimates$estimate, unlist(bands), reference$values)
-  if (is.null(ylim)) {
-    data_range <- range(values, na.rm = TRUE)
-    padding <- max(diff(data_range), 0.05) * 0.14
-    ylim <- c(data_range[1] - padding, data_range[2] + padding * 2)
-    if (!all(is.finite(ylim))) {
-      stop("need finite 'ylim' values", call. = FALSE)
-    }
-    tick_range <- ylim
-    label_height <- data_range[2] + padding * 1.5
-  } else {
-    if (any(values < ylim[1] | values > ylim[2], na.rm = TRUE)) {
-      stop(
-        "`ylim` must include every value the figure draws, from ",
-        format(min(values, na.rm = TRUE), digits = 3),
-        " to ",
-        format(max(values, na.rm = TRUE), digits = 3),
-        ".",
-        call. = FALSE
-      )
-    }
-    # shares of `ylim`, not of the data, so two figures with the same `ylim`
-    # share the axis and the height of the n labels
-    tick_range <- ylim
-    label_height <- ylim[2] + 0.12 * diff(ylim)
-    ylim <- ylim + c(-0.04, 0.2) * diff(ylim)
-  }
-
-  # ticks only where the metric can go: the headroom for the n labels is not
-  # a value
-  bounds <- if (metric == "mcc") c(-1, 1) else c(0, 1)
+  scale <- fit_scale(
+    c(estimates$estimate, unlist(bands), reference$values),
+    ylim
+  )
 
   banded <- !is.null(x$ci) && any(!vapply(bands, is.null, logical(1)))
   key_bands <- add_keys && banded
@@ -80,15 +60,69 @@ prepare_logo_cv <- function(
     levels = levels,
     bands = bands,
     reference = reference,
-    ylim = ylim,
-    tick_range = tick_range,
-    label_height = label_height,
+    ylim = scale$ylim,
+    tick_range = scale$tick_range,
+    label_height = scale$label_height,
     ylab = ylab,
-    bounds = bounds,
+    bounds = find_bounds(metric),
     key_bands = key_bands,
     key_reference = key_reference,
     facts = facts
   )
+}
+
+#' Fit the vertical scale to the values, or to the `ylim` asked for
+#'
+#' @param values Every value the figure draws; missing ones are left out.
+#' @return The panel's `ylim`, the `tick_range` and the `label_height` of the
+#'   row of sizes.
+#' @noRd
+fit_scale <- function(values, ylim) {
+  # one rule for the project and the benchmark figures
+  if (is.null(ylim)) {
+    data_range <- range(values, na.rm = TRUE)
+    padding <- max(diff(data_range), 0.05) * 0.14
+    ylim <- c(data_range[1] - padding, data_range[2] + padding * 2)
+    if (!all(is.finite(ylim))) {
+      stop("need finite 'ylim' values", call. = FALSE)
+    }
+    return(list(
+      ylim = ylim,
+      tick_range = ylim,
+      label_height = data_range[2] + padding * 1.5
+    ))
+  }
+  if (any(values < ylim[1] | values > ylim[2], na.rm = TRUE)) {
+    stop(
+      "`ylim` must include every value the figure draws, from ",
+      format(min(values, na.rm = TRUE), digits = 3),
+      " to ",
+      format(max(values, na.rm = TRUE), digits = 3),
+      ".",
+      call. = FALSE
+    )
+  }
+  # shares of `ylim`, not of the data, so two figures with the same `ylim`
+  # share the axis and the height of the n labels
+  list(
+    ylim = ylim + c(-0.04, 0.2) * diff(ylim),
+    tick_range = ylim,
+    label_height = ylim[2] + 0.12 * diff(ylim)
+  )
+}
+
+#' Find the smallest and the largest value a metric can take
+#' @noRd
+find_bounds <- function(metric) {
+  # ticks only where the metric can go: the headroom for the n labels is not
+  # a value. The counts have no upper bound
+  if (metric == "mcc") {
+    c(-1, 1)
+  } else if (metric %in% c("tp", "tn", "fp", "fn")) {
+    c(0, Inf)
+  } else {
+    c(0, 1)
+  }
 }
 
 #' Draw the per-project estimates and bands; return what was drawn
@@ -99,9 +133,11 @@ prepare_logo_cv <- function(
 #' @param colors One color per row of `figure$estimates`, or `NULL` to color
 #'   each project by its name.
 #' @param padj Passed to the x-axis labels; 0.5 centers labels of two lines.
-#' @param keep_labels Whether to draw each x-axis label in its own call, so
-#'   that axis() leaves none out. Labels too wide for their space then
-#'   overlap instead of going missing.
+#' @param marker The plotting symbol of the estimates.
+#' @param marker_size,halo_size The `cex` of the symbol and of the white halo
+#'   under it for a widest band of `marker_band`; both scale with `widest_band`.
+#' @param line_end The ends of the bands, as `lend` in [graphics::par()]:
+#'   `"round"` or `"butt"`. Both end at the limits of the interval.
 #' @noRd
 draw_logo_cv <- function(
   figure,
@@ -111,7 +147,10 @@ draw_logo_cv <- function(
   mark_mean = FALSE,
   colors = NULL,
   padj = NA,
-  keep_labels = FALSE
+  marker = 19,
+  marker_size = 1.15,
+  halo_size = 1.6,
+  line_end = "round"
 ) {
   estimates <- figure$estimates
   levels <- figure$levels
@@ -128,6 +167,16 @@ draw_logo_cv <- function(
     colors <- unname(color_projects(estimates$project)[estimates$project])
   }
 
+  # round: pretty() returns 1 as 1.0000000000000002, which the filter drops
+  ticks <- round(pretty(ylim), 10)
+  ticks <- ticks[
+    ticks >= max(tick_range[1], bounds[1]) &
+      ticks <= min(tick_range[2], bounds[2])
+  ]
+  # the caller restores the margins
+  shift <- measure_tick_labels(format(ticks, trim = TRUE))$shift
+  graphics::par(mar = graphics::par("mar") + c(0, shift, 0, 0))
+
   graphics::plot(
     NULL,
     xlim = c(0.5, n_projects + 0.5),
@@ -135,33 +184,19 @@ draw_logo_cv <- function(
     xaxt = "n",
     yaxt = "n",
     xlab = "",
-    ylab = figure$ylab,
+    ylab = "",
     main = main
   )
-  if (keep_labels) {
-    # axis() leaves out a label that comes within the width of an "m" of the
-    # one before; alone in its call, a label has none before it
-    labels <- label_project(estimates$project)
-    graphics::axis(1, at = positions, labels = FALSE)
-    for (i in positions) {
-      graphics::axis(1, at = i, labels = labels[i], tick = FALSE, padj = padj)
-    }
-  } else {
-    graphics::axis(
-      1,
-      at = positions,
-      labels = label_project(estimates$project),
-      padj = padj
-    )
-  }
-  # round: pretty() returns 1 as 1.0000000000000002, which the filter drops
-  ticks <- round(pretty(ylim), 10)
-  graphics::axis(
-    2,
-    at = ticks[
-      ticks >= max(tick_range[1], bounds[1]) &
-        ticks <= min(tick_range[2], bounds[2])
-    ]
+  graphics::title(ylab = figure$ylab, line = graphics::par("mgp")[1] + shift)
+  graphics::axis(2, at = ticks)
+  draw_category_axis(
+    1,
+    at = positions,
+    labels = label_project(estimates$project),
+    padj = padj,
+    # by default, axis() leaves out a label within the width of an "m" of the
+    # one before; half that gap keeps all seven projects at column width
+    gap.axis = 0.5
   )
 
   if (any(is.finite(reference$values))) {
@@ -191,12 +226,58 @@ draw_logo_cv <- function(
     )
   }
 
-  widths <- seq(9, 2.2, length.out = length(levels))
+  widths <- seq(widest_band, narrowest_band, length.out = length(levels))
   opacities <- seq(1, 0.32, length.out = length(levels))
+  # a round end adds half the line width, so the line starts and stops that much
+  # inside the interval, and the tip of its end lies on the limit
+  inset <- if (line_end == "round") {
+    graphics::yinch(convert_lwd(widths) / 2)
+  } else {
+    0
+  }
+  # flat ends do not grow with the width, so the outline reaches past them by
+  # as much as it shows on the sides
+  overhang <- if (line_end == "butt") {
+    graphics::yinch(convert_lwd(outline_width))
+  } else {
+    0
+  }
+  # without bands, or with bands of no length, a project is only its marker
+  bare <- vapply(
+    bands,
+    \(band) is.null(band) || !isTRUE(min(band) < max(band)),
+    logical(1)
+  )
   for (i in positions) {
     band <- bands[[i]]
     if (is.null(band)) {
       next
+    }
+    # a round band shorter than its width becomes a dot that wide at its middle
+    middle <- colMeans(band)
+    band[1, ] <- pmin(band[1, ] + inset, middle)
+    band[2, ] <- pmax(band[2, ] - inset, middle)
+    # one outline around the whole bar: its bands in a darker color, then in
+    # white, which also hides the dashed lines behind the pale bands
+    if (!bare[i]) {
+      graphics::segments(
+        i,
+        band[1, ] - overhang,
+        i,
+        band[2, ] + overhang,
+        lwd = widths + 2 * outline_width,
+        lend = line_end,
+        col = darken(colors[i])
+      )
+      graphics::segments(
+        i,
+        band[1, ],
+        i,
+        band[2, ],
+        lwd = widths,
+        lend = line_end,
+        col = "white"
+      )
     }
     for (k in seq_along(levels)) {
       graphics::segments(
@@ -205,25 +286,39 @@ draw_logo_cv <- function(
         i,
         band[2, k],
         lwd = widths[k],
+        lend = line_end,
         col = grDevices::adjustcolor(colors[i], alpha.f = opacities[k])
       )
     }
   }
 
+  # with or without a bar, so a project has one marker size in every figure
+  marker_scale <- widest_band / marker_band
+  marker_size <- marker_size * marker_scale
+  halo_size <- halo_size * marker_scale
+
   # halo first, so the estimate stays legible against the darkest band
   graphics::points(
     positions,
     estimates$estimate,
-    pch = 19,
-    cex = 1.6,
+    pch = marker,
+    cex = halo_size,
     col = "white"
   )
   graphics::points(
-    positions,
-    estimates$estimate,
-    pch = 19,
-    cex = 1.15,
-    col = colors
+    positions[!bare],
+    estimates$estimate[!bare],
+    pch = marker,
+    cex = marker_size,
+    col = colors[!bare]
+  )
+  # a marker without a bar stands on white, so it gets an outline itself
+  draw_outlined_points(
+    positions[bare],
+    estimates$estimate[bare],
+    pch = marker,
+    cex = marker_size,
+    colors = colors[bare]
   )
 
   # fold size drives the band widths, so it belongs on the plot
