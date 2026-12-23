@@ -5367,7 +5367,7 @@ test_that("print() and summary() show an XGBoost fit's five settings", {
   expect_identical(boot$estimates[1, , ], res$estimates[2, , ])
 })
 
-test_that("the tutorial's XGBoost pick rebuilds the benchmark's xgboost row", {
+test_that("the tutorial's XGBoost pick rebuilds the benchmark's xgb row", {
   skip_if_not_installed("xgboost", "3.0.0")
   data(altmext)
   data(benchmark)
@@ -5407,7 +5407,7 @@ test_that("the tutorial's XGBoost pick rebuilds the benchmark's xgboost row", {
   )
   projects <- dimnames(tuning$estimates)$project
   for (metric in names(benchmark)) {
-    row <- benchmark[[metric]][benchmark[[metric]]$model == "xgboost", ]
+    row <- benchmark[[metric]][benchmark[[metric]]$model == "xgb", ]
     expect_identical(
       unname(unlist(row[projects])),
       unname(tuning$estimates[1, projects, metric]),

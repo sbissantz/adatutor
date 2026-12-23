@@ -1,7 +1,7 @@
 test_that("benchmark holds one table per metric, a row per model", {
   data(benchmark)
   projects <- c("eerp", "ml1", "ml2", "ml3", "rpp", "ssrp", "holz")
-  models <- c("logit", "tree", "rf", "adaboost", "xgboost")
+  models <- c("logit", "cart", "rf", "adaboost", "xgb")
   expect_named(benchmark, list_metrics())
   for (table in benchmark) {
     expect_named(table, c("model", projects))
@@ -13,29 +13,29 @@ test_that("benchmark holds one table per metric, a row per model", {
 test_that("benchmark's settings hold one row per model and hyperparameter", {
   data(benchmark)
   settings <- attr(benchmark, "settings")
-  models <- c("tree", "rf", "adaboost", "xgboost")
+  models <- c("cart", "rf", "adaboost", "xgb")
   expect_named(settings, c("model", "hyperparameter", "value"))
   expect_type(settings$value, "character")
   expect_identical(unique(settings$model), models)
   expect_identical(
     split(settings$hyperparameter, factor(settings$model, models)),
     list(
-      tree = "depth",
+      cart = "depth",
       rf = c("ntree", "mtry"),
       adaboost = c("depth", "n_iter", "eta"),
-      xgboost = c("depth", "n_iter", "eta", "min_child_weight", "lambda")
+      xgb = c("depth", "n_iter", "eta", "min_child_weight", "lambda")
     )
   )
   # the tree and AdaBoost picks have the highest mean minus SD on the six
   # tuning projects; XGBoost's has the best worst project, ties broken by the
   # mean minus SD
-  expect_identical(settings$value[settings$model == "tree"], "4")
+  expect_identical(settings$value[settings$model == "cart"], "4")
   expect_identical(
     settings$value[settings$model == "adaboost"],
     c("2", "2000", "0.02")
   )
   expect_identical(
-    settings$value[settings$model == "xgboost"],
+    settings$value[settings$model == "xgb"],
     c("4", "200", "0.05", "5", "10")
   )
 })
@@ -161,7 +161,7 @@ test_that("summary() ranks the models by lower on the six tuning projects", {
   expect_true(all(vapply(top, is.numeric, logical(1))))
   expect_identical(
     rownames(top),
-    c("xgboost", "adaboost", "tree", "logit", "rf")
+    c("xgb", "adaboost", "cart", "logit", "rf")
   )
   expect_identical(summary(benchmark, metric = "auroc", sort_by = "lower"), top)
 
