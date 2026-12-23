@@ -90,8 +90,14 @@ functions of 1.0.0 remain, so code written for 1.0.0 will not run unchanged.
   share the axes and one key. In both, `xticks` and `yticks` place the
   ticks. With `ylim`, `tutplot_logocv()` draws the estimates with and
   without bootstrap bands on one scale. With `mark_mean = TRUE`, it also
-  draws the mean of the estimates as a lighter dashed line.
+  draws the mean of the estimates as a lighter dashed line. With
+  `nested = TRUE`, `tutplot_logoscheme()` draws the scheme of nested
+  cross-validation, with the inner folds as small boxes. With `last`, both
+  functions draw one project last, in yellow.
   `viridis_tree()` colors an rpart tree for `rpart.plot::rpart.plot()`.
+
+* `tutplot_gridscheme()` draws the scheme of a grid search with
+  leave-one-group-out cross-validation, one small scheme per setting.
 
 * `tutplot_benchmark()` draws the estimates of the five `benchmark` models on
   HOLZ with bootstrap bands, at the size and on the scale of
